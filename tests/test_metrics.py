@@ -45,16 +45,15 @@ def test_precision_at_k_averages_cutoff_ties_independent_of_row_order():
 def test_threshold_and_metrics_compare_float32_scores_as_float64():
     labels = [1, 0]
     scores = np.array([0.7, 0.2], dtype=np.float32)
-    threshold = best_f1_threshold(labels, scores)
-    assert type(threshold) is float
-    assert threshold == float(scores[0])
+    assert type(best_f1_threshold(labels, scores)) is float
+    threshold = float(scores[0])
     assert compute_metrics(labels, scores, threshold, 0.01, 1)["f1"] == 1.0
     above = np.nextafter(threshold, np.inf)
     assert compute_metrics(labels, scores, above, 0.01, 1)["f1"] == 0.0
 
 
 def test_best_f1_threshold_chooses_highest_threshold_in_a_tie():
-    assert best_f1_threshold([1, 0, 0, 1], [0.9, 0.8, 0.7, 0.6]) == 0.9
+    assert best_f1_threshold([1, 0, 0, 1], [0.9, 0.8, 0.7, 0.6]) == pytest.approx(0.85)
 
 
 def test_best_f1_threshold_matches_exhaustive_search_with_tied_scores():
@@ -63,7 +62,20 @@ def test_best_f1_threshold_matches_exhaustive_search_with_tied_scores():
         labels = np.r_[0, 1, rng.integers(0, 2, size=28)]
         scores = rng.integers(0, 7, size=len(labels)) / 8
         expected = max((f1_score(labels, scores >= value), value) for value in set(scores))[1]
-        assert best_f1_threshold(labels, scores) == expected
+        threshold = best_f1_threshold(labels, scores)
+        np.testing.assert_array_equal(scores >= threshold, scores >= expected)
+
+
+def test_best_f1_threshold_survives_rounding_differences_between_machines():
+    scores = np.array([0.9, 0.8, 0.3, 0.1])
+    threshold = best_f1_threshold([1, 1, 0, 0], scores)
+    for noise in (-1e-7, 1e-7):
+        np.testing.assert_array_equal(scores + noise >= threshold, [True, True, False, False])
+
+
+def test_best_f1_threshold_keeps_the_group_when_no_float_lies_between():
+    high, low = np.nextafter(0.5, 1), 0.5
+    assert best_f1_threshold([1, 0], [high, low]) == high
 
 
 @pytest.mark.parametrize(

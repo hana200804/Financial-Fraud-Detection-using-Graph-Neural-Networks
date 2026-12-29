@@ -58,7 +58,7 @@ def test_train_reproduces_validation_predictions_and_threshold(kind, nodes, tmp_
     assert result["columns"] == loaded["columns"] == COLUMNS
     scores = result["model"].predict_proba(x_val)[:, 1]
     assert result["threshold"] == repeated["threshold"] == loaded["threshold"]
-    assert result["threshold"] in scores.astype(np.float64)
+    assert scores.min() <= result["threshold"] <= scores.max()
     if kind == "random_forest":
         assert loaded["model"].n_jobs == 1
     for candidate in [repeated, loaded]:
