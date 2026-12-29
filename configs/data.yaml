@@ -1,0 +1,11 @@
+raw_dir: data/raw
+processed_dir: data/processed
+
+# Published dataset statistics; prepare_data.py fails if the download differs.
+expected:
+  nodes: 203769
+  edges: 234355
+  time_steps: 49
+  illicit: 4545
+  licit: 42019
+  unknown: 157205
