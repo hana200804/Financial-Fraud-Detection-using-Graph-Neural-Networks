@@ -22,7 +22,7 @@ echo "== Ablation"
 python -u scripts/run_ablation.py | tee logs/ablation.txt
 
 echo "== Notebook"
-jupyter-execute --inplace notebooks/04_ablation_analysis.ipynb
+jupyter-execute --inplace notebooks/04_ablation_analysis.ipynb || echo "== NOTEBOOK FAILED, results are still packed"
 
 zip -qr results.zip models mlflow.db reports logs notebooks/04_ablation_analysis.ipynb
 echo "== DONE: $(find models -type f | wc -l) models"
