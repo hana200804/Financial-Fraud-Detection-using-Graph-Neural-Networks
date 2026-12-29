@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from finguard.data.preprocessing import labelled, load_processed
+from finguard.data.preprocessing import load_processed
 from finguard.evaluation.metrics import compute_metrics
 from finguard.evaluation.temporal import COLUMNS as TEMPORAL_COLUMNS, metrics_by_step
 
@@ -25,6 +25,8 @@ METRIC_NAMES = [
     "precision_at_k",
 ]
 
+NEURAL_EXTRA_COLUMNS = ["best_epoch", "epochs_run"]
+
 
 def _predict_positive_proba(model, features: pd.DataFrame) -> np.ndarray:
     proba = model.predict_proba(features)
@@ -37,6 +39,41 @@ def _predict_positive_proba(model, features: pd.DataFrame) -> np.ndarray:
         pos_idx = 1
     # Cast to float64 so float32 model outputs match saved threshold comparisons.
     return np.asarray(proba[:, pos_idx], dtype=np.float64)
+
+
+def _load_and_score(
+    suite: str,
+    path: Path,
+    split_nodes: pd.DataFrame,
+    split_edges: pd.DataFrame,
+    labelled_nodes: pd.DataFrame,
+    device: str | None,
+) -> tuple[dict[str, object], np.ndarray]:
+    if suite == "baseline":
+        artifact = joblib.load(path)
+        columns = list(artifact["columns"])
+        scores = _predict_positive_proba(artifact["model"], labelled_nodes[columns])
+        extra: dict[str, object] = {}
+    else:
+        import torch
+        from finguard.models.neural import score as neural_score
+
+        artifact = torch.load(path, map_location="cpu", weights_only=True)
+        # Pass only split nodes so train/test nodes cannot participate in message passing.
+        all_scores = neural_score(artifact, split_nodes, split_edges, device or "cpu")
+        scores = np.asarray(all_scores.loc[labelled_nodes.index], dtype=np.float64)
+        extra = {
+            "best_epoch": int(artifact["best_epoch"]),
+            "epochs_run": int(artifact["epochs_run"]),
+        }
+
+    meta: dict[str, object] = {
+        "experiment": str(artifact["experiment"]),
+        "seed": int(artifact["seed"]),
+        "threshold": float(artifact["threshold"]),
+        **extra,
+    }
+    return meta, scores
 
 
 def _build_summary(runs_df: pd.DataFrame) -> pd.DataFrame:
@@ -68,7 +105,13 @@ def _format_summary_table(summary_df: pd.DataFrame) -> str:
 
 
 def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> None:
-    parser = argparse.ArgumentParser(description="Evaluate saved baseline models.")
+    parser = argparse.ArgumentParser(description="Evaluate saved baseline or neural models.")
+    parser.add_argument(
+        "--suite",
+        choices=("baseline", "neural"),
+        default="baseline",
+        help="Model suite to evaluate: baseline (*.joblib) or neural (*.pt).",
+    )
     parser.add_argument(
         "--split",
         choices=("val", "test"),
@@ -92,41 +135,58 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> None:
     data_cfg = yaml.safe_load((base / "configs/data.yaml").read_text(encoding="utf-8"))
     eval_cfg = yaml.safe_load((base / "configs/evaluation.yaml").read_text(encoding="utf-8"))
 
+    pattern = "*.joblib" if args.suite == "baseline" else "*.pt"
     models_dir = base / "models"
-    model_paths = sorted(models_dir.glob("*.joblib"))
+    model_paths = sorted(models_dir.glob(pattern))
     if not model_paths:
-        raise FileNotFoundError(f"No model files (*.joblib) found in {models_dir}")
+        raise FileNotFoundError(f"No model files ({pattern}) found in {models_dir}")
 
-    nodes, _ = load_processed(base / data_cfg["processed_dir"], eval_cfg["split"])
+    # Defer torch import so baseline evaluation does not pay torch startup overhead.
+    device: str | None = None
+    if args.suite == "neural":
+        import torch
+
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+
+    nodes, edges = load_processed(base / data_cfg["processed_dir"], eval_cfg["split"])
+    split_nodes = nodes.loc[nodes["split"].eq(args.split)]
+    split_tx = set(split_nodes["tx_id"].tolist())
+    split_edges = edges.loc[edges["src"].isin(split_tx) & edges["dst"].isin(split_tx)]
+    labelled_nodes = split_nodes.loc[split_nodes["label"].isin([0, 1])]
+    y_true = labelled_nodes["label"]
+    time_steps = labelled_nodes["time_step"]
+
     max_fpr = float(eval_cfg["max_fpr"])
     top_k = int(eval_cfg["top_k"])
+    extra_cols = NEURAL_EXTRA_COLUMNS if args.suite == "neural" else []
 
     run_rows = []
     step_frames = []
     for path in model_paths:
-        artifact = joblib.load(path)
-        experiment = str(artifact["experiment"])
-        seed = int(artifact["seed"])
-        model = artifact["model"]
-        columns = list(artifact["columns"])
-        threshold = float(artifact["threshold"])
-
-        features, y_true = labelled(nodes, args.split, columns)
-        scores = _predict_positive_proba(model, features)
+        meta, scores = _load_and_score(
+            args.suite, path, split_nodes, split_edges, labelled_nodes, device
+        )
+        threshold = float(meta["threshold"])
         metrics = compute_metrics(
             y_true, scores, threshold=threshold, max_fpr=max_fpr, top_k=top_k
         )
-        run_rows.append({"experiment": experiment, "seed": seed, **metrics})
+        row: dict[str, object] = {
+            "experiment": meta["experiment"],
+            "seed": meta["seed"],
+            **metrics,
+        }
+        for col in extra_cols:
+            row[col] = meta[col]
+        run_rows.append(row)
 
-        step_df = metrics_by_step(
-            nodes.loc[features.index, "time_step"], y_true, scores, threshold=threshold
-        )
-        step_df.insert(0, "seed", seed)
-        step_df.insert(0, "experiment", experiment)
+        step_df = metrics_by_step(time_steps, y_true, scores, threshold=threshold)
+        step_df.insert(0, "seed", meta["seed"])
+        step_df.insert(0, "experiment", meta["experiment"])
         step_frames.append(step_df)
 
+    runs_columns = ["experiment", "seed", *METRIC_NAMES, *extra_cols]
     runs_df = (
-        pd.DataFrame(run_rows, columns=["experiment", "seed", *METRIC_NAMES])
+        pd.DataFrame(run_rows, columns=runs_columns)
         .sort_values(["experiment", "seed"], kind="mergesort")
         .reset_index(drop=True)
     )
@@ -139,11 +199,11 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> None:
 
     reports_dir = base / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
-    runs_df.to_csv(reports_dir / f"baseline_{args.split}_runs.csv", index=False)
-    summary_df.to_csv(reports_dir / f"baseline_{args.split}_summary.csv", index=False)
-    by_step_df.to_csv(reports_dir / f"baseline_{args.split}_by_step.csv", index=False)
+    runs_df.to_csv(reports_dir / f"{args.suite}_{args.split}_runs.csv", index=False)
+    summary_df.to_csv(reports_dir / f"{args.suite}_{args.split}_summary.csv", index=False)
+    by_step_df.to_csv(reports_dir / f"{args.suite}_{args.split}_by_step.csv", index=False)
 
-    print(f"Evaluated {len(runs_df)} models on split='{args.split}':")
+    print(f"Evaluated {len(runs_df)} {args.suite} models on split='{args.split}':")
     print(_format_summary_table(summary_df))
 
 
