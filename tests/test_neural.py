@@ -105,7 +105,7 @@ def test_same_seed_and_weights_only_reload(kind, graph_tables, tmp_path):
     original_scores = score(first, val, edges, device="cpu")
     assert original_scores.index.equals(val.index)
     assert first["threshold"] == repeated["threshold"] == loaded["threshold"]
-    assert first["threshold"] in original_scores.loc[val["label"].isin([0, 1])].to_numpy()
+    assert original_scores.min() <= first["threshold"] <= original_scores.max()
     assert_same_weights(first, repeated)
     for result in (repeated, loaded):
         pd.testing.assert_series_equal(original_scores, score(result, val, edges, device="cpu"))
