@@ -57,9 +57,18 @@ format_summary(summary, keys) -> str                               # bảng mean
 
 ## Tiêu chí nghiệm thu
 
-- [ ] Test pass trên GitHub Actions, gồm mọi test cũ.
-- [ ] Đủ số lượt: 40 neural (E07–E14), 30 hybrid, 10 control, 50 ablation.
-- [ ] `random` và `degree` giữ nguyên số cạnh của từng time step, không tạo cạnh nối hai time step. `degree` giữ nguyên bậc vào và bậc ra của từng node.
-- [ ] Biến thể `base` của ablation cho kết quả gần như trùng với thí nghiệm gốc trong `neural_val_runs.csv`.
-- [ ] Ở chế độ `holdout`, đổi nhãn của time step 21–29 không làm đổi GNN.
-- [ ] Mọi kết luận đi kèm số liệu và so theo từng seed.
+- [x] Test pass trên GitHub Actions, gồm mọi test cũ.
+- [x] Đủ số lượt: 40 neural (E07–E14), 30 hybrid, 10 control, 50 ablation.
+- [x] `random` và `degree` giữ nguyên số cạnh của từng time step, không tạo cạnh nối hai time step. `degree` giữ nguyên bậc vào và bậc ra của từng node.
+- [x] Biến thể `base` của ablation cho kết quả gần như trùng với thí nghiệm gốc trong `neural_val_runs.csv`.
+- [x] Ở chế độ `holdout`, đổi nhãn của time step 21–29 không làm đổi GNN.
+- [x] Mọi kết luận đi kèm số liệu và so theo từng seed.
+
+## Kết quả nghiệm thu (30/12/2026)
+
+Đạt cả 6 tiêu chí. 130 lượt train chạy trên Colab GPU T4 với trần 3000 epoch, không lượt nào chạm trần.
+
+- `reports/neural_val_*.csv` giờ là kết quả của lần chạy này. Số liệu lệch nhẹ so với notebook 03 (trần 1000 epoch), nhiều nhất là 0,002 AP trung bình.
+- Claude viết lại phép tính của 4 kiến trúc và phần ghép embedding với rừng cây, không dùng PyG hay code của dự án, rồi chấm 16 mô hình đã lưu: AP và F1 khớp với CSV.
+- Biến thể `base` của ablation lệch với E10 nhiều nhất 0,0011 AP, do phép cộng song song trên GPU.
+- 130 run trong MLflow trùng AP với CSV.
