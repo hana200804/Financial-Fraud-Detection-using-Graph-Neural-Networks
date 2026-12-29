@@ -1,0 +1,339 @@
+from __future__ import annotations
+
+import os
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import streamlit as st
+
+_DASHBOARD_DIR = str(Path(__file__).resolve().parent)
+if _DASHBOARD_DIR not in sys.path:
+    sys.path.insert(0, _DASHBOARD_DIR)
+
+from charts import (
+    LABEL_VI,
+    METRIC_LABELS,
+    build_comparisons_figure,
+    build_drift_illicit_figure,
+    build_drift_metrics_figure,
+    build_drift_psi_figure,
+    build_evaluation_ap_figure,
+    build_transaction_graph_figure,
+)
+from client import (
+    DEFAULT_API_URL,
+    ApiHttpError,
+    ApiUnavailableError,
+    FinGuardClient,
+)
+
+MIN_STEP = 35
+MAX_STEP = 49
+ALERT_PAGE_SIZE = 500
+
+
+def _get_client() -> Any:
+    if "api_client" not in st.session_state:
+        st.session_state["api_client"] = FinGuardClient()
+    return st.session_state["api_client"]
+
+
+def _fetch_all_alerts(api: Any, step: int) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    offset = 0
+    while True:
+        page = api.snapshot_alerts(step, limit=ALERT_PAGE_SIZE, offset=offset)
+        batch = list(page.get("items") or [])
+        items.extend(batch)
+        total = int(page.get("total", len(items)))
+        if not batch or len(items) >= total:
+            break
+        offset += len(batch)
+    items.sort(key=lambda row: (-float(row["score"]), int(row["tx_id"])))
+    return items
+
+
+def _selected_row_indices(event: Any) -> list[int]:
+    if event is None:
+        return []
+    selection = getattr(event, "selection", None)
+    if selection is None and isinstance(event, dict):
+        selection = event.get("selection")
+    if selection is None:
+        return []
+    rows = getattr(selection, "rows", None)
+    if rows is None and isinstance(selection, dict):
+        rows = selection.get("rows")
+    return list(rows) if rows else []
+
+
+def _render_api_unavailable(api_url: str, reason: str) -> None:
+    st.error("Không thể kết nối tới FinGuard API. Vui lòng khởi động API trước khi dùng dashboard.")
+    st.markdown(f"**Địa chỉ API hiện tại (`FINGUARD_API_URL`):** `{api_url}`")
+    if reason:
+        st.caption(f"Chi tiết: {reason}")
+    st.subheader("Hướng dẫn khởi động API")
+    st.markdown("Cách 1 — chạy cùng lúc API và dashboard bằng Docker Compose:")
+    st.code("docker compose up --build", language="bash")
+    st.markdown("Cách 2 — chạy API trực tiếp từ thư mục gốc dự án:")
+    st.code(
+        "uvicorn finguard.api.app:app --host 127.0.0.1 --port 8000",
+        language="bash",
+    )
+    st.markdown(
+        "Nếu API chạy ở địa chỉ khác, thiết lập biến môi trường `FINGUARD_API_URL` "
+        "rồi tải lại trang."
+    )
+
+
+def _render_replay_page(api: Any) -> None:
+    st.header("Phát lại giao dịch theo thời gian")
+
+    st.session_state.setdefault("time_step", MIN_STEP)
+    st.session_state.setdefault("playing", False)
+    st.session_state.setdefault("advance_step", False)
+    st.session_state.setdefault("reset_step", False)
+
+    if st.session_state["reset_step"]:
+        st.session_state["reset_step"] = False
+        st.session_state["time_step"] = MIN_STEP
+    elif st.session_state["advance_step"]:
+        st.session_state["advance_step"] = False
+        if st.session_state["time_step"] < MAX_STEP:
+            st.session_state["time_step"] += 1
+        else:
+            st.session_state["playing"] = False
+
+    ctrl_slider, ctrl_play, ctrl_stop = st.columns([6, 1, 1], vertical_alignment="bottom")
+    with ctrl_slider:
+        step = st.slider(
+            "Chọn time step (35–49)",
+            min_value=MIN_STEP,
+            max_value=MAX_STEP,
+            key="time_step",
+        )
+    with ctrl_play:
+        if st.button("Phát", key="play_btn", disabled=st.session_state["playing"]):
+            st.session_state["playing"] = True
+            if step >= MAX_STEP:
+                st.session_state["reset_step"] = True
+            st.rerun()
+    with ctrl_stop:
+        if st.button("Dừng", key="stop_btn", disabled=not st.session_state["playing"]):
+            st.session_state["playing"] = False
+            st.session_state["advance_step"] = False
+            st.rerun()
+
+    snapshot = api.snapshot(step)
+    alerts = _fetch_all_alerts(api, step)
+
+    true_alerts = sum(1 for item in alerts if item.get("label") == "illicit")
+    false_alerts = sum(1 for item in alerts if item.get("label") == "licit")
+    unknown_alerts = sum(1 for item in alerts if item.get("label") == "unknown")
+
+    m1, m2, m3, m4, m5 = st.columns(5)
+    m1.metric("Số giao dịch", f"{int(snapshot['transactions']):,}")
+    m2.metric("Số cảnh báo", f"{int(snapshot['alerts']):,}")
+    m3.metric("Cảnh báo đúng (illicit)", f"{true_alerts:,}")
+    m4.metric("Cảnh báo sai (licit)", f"{false_alerts:,}")
+    m5.metric("Chưa có nhãn (unknown)", f"{unknown_alerts:,}")
+
+    st.caption(
+        "Lưu ý: Cột nhãn (bất hợp pháp / hợp pháp / chưa có nhãn) chỉ xuất hiện để đối chiếu "
+        "vì đây là dữ liệu lịch sử Elliptic Bitcoin; khi vận hành thực tế nhãn này chưa có "
+        "tại thời điểm phát cảnh báo."
+    )
+
+    if not alerts:
+        st.info(f"Không có cảnh báo nào tại time step {step}.")
+    else:
+        st.subheader(f"Danh sách cảnh báo tại bước {step} (điểm giảm dần)")
+        alerts_df = pd.DataFrame(
+            [
+                {
+                    "Mã giao dịch (tx_id)": int(item["tx_id"]),
+                    "Điểm rủi ro": round(float(item["score"]), 4),
+                    "Nhãn lịch sử": LABEL_VI.get(
+                        str(item.get("label", "unknown")),
+                        str(item.get("label", "unknown")),
+                    ),
+                }
+                for item in alerts
+            ]
+        )
+        event = st.dataframe(
+            alerts_df,
+            width="stretch",
+            hide_index=True,
+            on_select="rerun",
+            selection_mode="single-row",
+            key=f"alerts_table_{step}",
+        )
+
+        tx_ids = [int(item["tx_id"]) for item in alerts]
+        selected_rows = _selected_row_indices(event)
+        if selected_rows:
+            row_idx = selected_rows[0]
+            if 0 <= row_idx < len(tx_ids):
+                marker = (step, row_idx)
+                if marker != st.session_state.get("_last_table_selection"):
+                    st.session_state["_last_table_selection"] = marker
+                    st.session_state["selected_tx_id"] = tx_ids[row_idx]
+
+        if st.session_state.get("selected_tx_id") not in tx_ids:
+            st.session_state["selected_tx_id"] = tx_ids[0]
+
+        sel_col, hops_col, limit_col = st.columns([2, 1, 1])
+        with sel_col:
+            selected_tx_id = st.selectbox(
+                "Chọn giao dịch cảnh báo để xem chi tiết",
+                options=tx_ids,
+                key="selected_tx_id",
+            )
+        with hops_col:
+            hops = st.slider(
+                "Số bước mạng lưới (hops)",
+                min_value=1,
+                max_value=3,
+                value=1,
+                key="graph_hops",
+            )
+        with limit_col:
+            limit = st.slider(
+                "Giới hạn số nút",
+                min_value=10,
+                max_value=500,
+                value=100,
+                step=10,
+                key="graph_limit",
+            )
+
+        tx_info = api.transaction(selected_tx_id)
+        risk = api.transaction_risk(selected_tx_id)
+        graph = api.transaction_graph(selected_tx_id, hops=hops, limit=limit)
+
+        d1, d2, d3, d4 = st.columns(4)
+        d1.metric("Điểm rủi ro", f"{float(risk['score']):.4f}")
+        d2.metric("Ngưỡng cảnh báo", f"{float(risk['threshold']):.4f}")
+        d3.metric("Trạng thái", "Cảnh báo" if risk.get("alert") else "Bình thường")
+        d4.metric(
+            "Bậc vào / ra",
+            f"{int(tx_info['in_degree'])} / {int(tx_info['out_degree'])}",
+        )
+
+        st.plotly_chart(build_transaction_graph_figure(graph), width="stretch")
+
+    if st.session_state["playing"]:
+        if step < MAX_STEP:
+            time.sleep(float(st.session_state.get("play_interval", 1.0)))
+            st.session_state["advance_step"] = True
+            st.rerun()
+        else:
+            st.session_state["playing"] = False
+            st.rerun()
+
+
+def _render_evaluation_page(api: Any) -> None:
+    st.header("Đánh giá mô hình")
+
+    models_data = api.models()
+    eval_data = api.evaluation()
+    selected = models_data.get("selected") or {}
+    selected_run = selected.get("run")
+
+    if selected_run:
+        threshold = selected.get("threshold")
+        thresh_txt = f"{float(threshold):.4f}" if threshold is not None else "không rõ"
+        st.info(
+            f"Mô hình đang phục vụ: **{selected_run}** "
+            f"(seed {selected.get('seed', '?')}, ngưỡng cảnh báo {thresh_txt})."
+        )
+
+    st.plotly_chart(
+        build_evaluation_ap_figure(eval_data, selected_run=selected_run),
+        width="stretch",
+    )
+
+    st.subheader("So sánh theo cặp kèm khoảng tin cậy 95%")
+    metric_choice = st.radio(
+        "Chỉ số so sánh",
+        options=["average_precision", "f1"],
+        format_func=lambda key: METRIC_LABELS.get(key, key),
+        horizontal=True,
+        key="comparison_metric",
+    )
+    st.plotly_chart(
+        build_comparisons_figure(
+            eval_data.get("comparisons") or [],
+            metric=metric_choice,
+        ),
+        width="stretch",
+    )
+
+
+def _render_drift_page(api: Any) -> None:
+    st.header("Theo dõi dịch chuyển dữ liệu (Drift)")
+
+    drift_data = api.drift()
+    drift_step = int(drift_data.get("drift_step", 43))
+    st.info(
+        f"Mốc biến động thị trường nằm ở **bước {drift_step}**. Khi PSI tăng mạnh và "
+        "AP/F1 suy giảm, chuyên viên cần giảm mức tin cậy tự động và tăng cường rà soát thủ công."
+    )
+
+    st.plotly_chart(build_drift_metrics_figure(drift_data), width="stretch")
+    st.plotly_chart(build_drift_illicit_figure(drift_data), width="stretch")
+    st.plotly_chart(build_drift_psi_figure(drift_data), width="stretch")
+
+
+def main() -> None:
+    st.set_page_config(
+        page_title="FinGuard — Giám sát chống rửa tiền",
+        layout="wide",
+    )
+
+    api = _get_client()
+    api_url = getattr(
+        api,
+        "base_url",
+        os.environ.get("FINGUARD_API_URL", DEFAULT_API_URL),
+    )
+
+    try:
+        health = api.health()
+    except ApiUnavailableError as exc:
+        _render_api_unavailable(api_url, str(exc))
+        return
+    except ApiHttpError as exc:
+        st.error(f"API trả về lỗi HTTP {exc.status_code}: {exc.detail}")
+        return
+
+    st.sidebar.title("FinGuard AML")
+    st.sidebar.caption(f"Mô hình đang chạy: **{health.get('model', 'không rõ')}**")
+    page = st.sidebar.radio(
+        "Trang",
+        options=["Phát lại", "Đánh giá", "Drift"],
+        key="page",
+    )
+    st.sidebar.caption(
+        "Chế độ phát lại dữ liệu lịch sử Elliptic Bitcoin (time step 35–49)."
+    )
+
+    try:
+        if page == "Phát lại":
+            _render_replay_page(api)
+        elif page == "Đánh giá":
+            _render_evaluation_page(api)
+        else:
+            _render_drift_page(api)
+    except ApiUnavailableError as exc:
+        _render_api_unavailable(api_url, str(exc))
+    except ApiHttpError as exc:
+        st.warning(f"API trả về lỗi HTTP {exc.status_code}: {exc.detail}")
+
+
+if __name__ == "__main__":
+    main()
