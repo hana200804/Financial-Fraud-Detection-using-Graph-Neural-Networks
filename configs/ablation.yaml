@@ -1,5 +1,5 @@
 # Best GNN on validation in week 3 (highest mean average precision among E09, E10, E12, E13).
-base: null
+base: E10
 
 # Each variant changes one thing relative to the base experiment.
 variants:
