@@ -20,12 +20,86 @@ import charts  # noqa: E402
 import client  # noqa: E402
 
 
+def _make_drift_payload(
+    *,
+    ap_before: float = 0.88,
+    ap_from: float = 0.25,
+    psi_before: float = 0.50,
+    psi_from: float = 0.52,
+    drift_step: int = 43,
+) -> dict[str, Any]:
+    return {
+        "drift_step": drift_step,
+        "steps": [
+            {
+                "time_step": 35,
+                "transactions": 1200,
+                "illicit": 80,
+                "average_precision": ap_before,
+                "f1": 0.82,
+                "psi_local": 0.08,
+                "psi_aggregated": psi_before,
+            },
+            {
+                "time_step": 42,
+                "transactions": 1000,
+                "illicit": 50,
+                "average_precision": ap_before,
+                "f1": 0.78,
+                "psi_local": 0.09,
+                "psi_aggregated": psi_before,
+            },
+            {
+                "time_step": 43,
+                "transactions": 900,
+                "illicit": 15,
+                "average_precision": ap_from,
+                "f1": 0.20,
+                "psi_local": 0.11,
+                "psi_aggregated": psi_from,
+            },
+            {
+                "time_step": 44,
+                "transactions": 850,
+                "illicit": 0,
+                "average_precision": None,
+                "f1": None,
+                "psi_local": 0.10,
+                "psi_aggregated": psi_from,
+            },
+        ],
+    }
+
+
+def _make_13_comparisons() -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for idx in range(1, 14):
+        for period in ("all", "before_43", "from_43"):
+            for metric in ("average_precision", "f1"):
+                contains_zero = idx % 2 == 0
+                rows.append(
+                    {
+                        "name": f"Phép so sánh {idx}",
+                        "a": "E05",
+                        "b": "E07",
+                        "period": period,
+                        "metric": metric,
+                        "difference": 0.01 if contains_zero else 0.05,
+                        "low": -0.02 if contains_zero else 0.02,
+                        "high": 0.04 if contains_zero else 0.08,
+                    }
+                )
+    return rows
+
+
 class FakeFinGuardClient:
     """In-memory API client matching the week 6 API contract."""
 
     base_url = "http://fake-api:8000"
 
-    def __init__(self) -> None:
+    def __init__(self, drift_payload: dict[str, Any] | None = None) -> None:
+        self.drift_calls = 0
+        self._drift_payload = drift_payload or _make_drift_payload()
         self._snapshots: dict[int, dict[str, Any]] = {
             35: {
                 "time_step": 35,
@@ -41,6 +115,20 @@ class FakeFinGuardClient:
                 "alerts": 2,
                 "labels": {"illicit": 40, "licit": 760, "unknown": 150},
             },
+            42: {
+                "time_step": 42,
+                "transactions": 5507,
+                "edges": 6100,
+                "alerts": 2,
+                "labels": {"illicit": 50, "licit": 4000, "unknown": 1457},
+            },
+            43: {
+                "time_step": 43,
+                "transactions": 900,
+                "edges": 1000,
+                "alerts": 1,
+                "labels": {"illicit": 15, "licit": 700, "unknown": 185},
+            },
         }
         self._alerts: dict[int, list[dict[str, Any]]] = {
             35: [
@@ -51,6 +139,13 @@ class FakeFinGuardClient:
             36: [
                 {"tx_id": 2001, "score": 0.91, "label": "illicit"},
                 {"tx_id": 2002, "score": 0.72, "label": "illicit"},
+            ],
+            42: [
+                {"tx_id": 4201, "score": 0.92, "label": "illicit"},
+                {"tx_id": 4202, "score": 0.78, "label": "licit"},
+            ],
+            43: [
+                {"tx_id": 4301, "score": 0.61, "label": "illicit"},
             ],
         }
 
@@ -160,68 +255,27 @@ class FakeFinGuardClient:
                     "test": {"average_precision": {"mean": 0.79, "std": 0.02}},
                 },
                 {
+                    "run": "E05T",
+                    "val": {"average_precision": {"mean": 0.89, "std": 0.01}},
+                    "test": {"average_precision": {"mean": 0.80, "std": 0.01}},
+                },
+                {
+                    "run": "E03H/holdout",
+                    "val": {"average_precision": {"mean": 0.82, "std": 0.01}},
+                    "test": {"average_precision": {"mean": 0.75, "std": 0.01}},
+                },
+                {
                     "run": "E07",
                     "val": {"average_precision": {"mean": 0.81, "std": 0.02}},
                     "test": {"average_precision": {"mean": 0.74, "std": 0.03}},
                 },
             ],
-            "comparisons": [
-                {
-                    "name": "graph_vs_local",
-                    "a": "E05",
-                    "b": "E07",
-                    "period": "all",
-                    "metric": "average_precision",
-                    "difference": 0.05,
-                    "low": 0.02,
-                    "high": 0.08,
-                },
-                {
-                    "name": "graph_vs_local",
-                    "a": "E05",
-                    "b": "E07",
-                    "period": "from_43",
-                    "metric": "f1",
-                    "difference": -0.02,
-                    "low": -0.06,
-                    "high": 0.02,
-                },
-            ],
+            "comparisons": _make_13_comparisons(),
         }
 
     def drift(self) -> dict[str, Any]:
-        return {
-            "drift_step": 43,
-            "steps": [
-                {
-                    "time_step": 35,
-                    "transactions": 1200,
-                    "illicit": 80,
-                    "average_precision": 0.88,
-                    "f1": 0.82,
-                    "psi_local": 0.08,
-                    "psi_aggregated": 0.11,
-                },
-                {
-                    "time_step": 43,
-                    "transactions": 900,
-                    "illicit": 15,
-                    "average_precision": 0.41,
-                    "f1": 0.35,
-                    "psi_local": 0.62,
-                    "psi_aggregated": 0.75,
-                },
-                {
-                    "time_step": 44,
-                    "transactions": 850,
-                    "illicit": 0,
-                    "average_precision": None,
-                    "f1": None,
-                    "psi_local": 0.55,
-                    "psi_aggregated": 0.68,
-                },
-            ],
-        }
+        self.drift_calls += 1
+        return self._drift_payload
 
 
 class DownFinGuardClient:
@@ -283,6 +337,106 @@ def test_client_raises_unavailable_on_network_error() -> None:
 # --- charts.py tests ---
 
 
+def test_run_label_mapping_and_unknown_code() -> None:
+    assert charts.format_run_label("E05") == "XGBoost · local (E05)"
+    assert charts.format_run_label("E05T") == "XGBoost · local, có time_step (E05T)"
+    assert (
+        charts.format_run_label("E15/in_sample")
+        == "Random Forest + GCN · local, học chung nhãn (E15/in_sample)"
+    )
+    assert (
+        charts.format_run_label("E15/holdout")
+        == "Random Forest + GCN · local, tách time step (E15/holdout)"
+    )
+    assert (
+        charts.format_run_label("E03H/holdout")
+        == "Random Forest (bước 21–29) · local, tách time step (E03H/holdout)"
+    )
+    assert charts.format_run_label("UNKNOWN_99") == "UNKNOWN_99"
+    assert charts.format_int(5507) == "5\u202f507"
+
+
+def test_evaluation_ap_hides_auxiliary_by_default_sorts_and_handles_unknown() -> None:
+    eval_data = {
+        "runs": [
+            {
+                "run": "E07",
+                "val": {"average_precision": {"mean": 0.70, "std": 0.02}},
+                "test": {"average_precision": {"mean": 0.60, "std": 0.02}},
+            },
+            {
+                "run": "E05",
+                "val": {"average_precision": {"mean": 0.88, "std": 0.01}},
+                "test": {"average_precision": {"mean": 0.77, "std": 0.01}},
+            },
+            {
+                "run": "E05T",
+                "val": {"average_precision": {"mean": 0.90, "std": 0.01}},
+                "test": {"average_precision": {"mean": 0.79, "std": 0.01}},
+            },
+            {
+                "run": "E03H/holdout",
+                "val": {"average_precision": {"mean": 0.80, "std": 0.01}},
+                "test": {"average_precision": {"mean": 0.75, "std": 0.01}},
+            },
+            {
+                "run": "E04H/holdout",
+                "val": {"average_precision": {"mean": 0.81, "std": 0.01}},
+                "test": {"average_precision": {"mean": 0.76, "std": 0.01}},
+            },
+            {
+                "run": "CUSTOM_X",
+                "val": {"average_precision": {"mean": 0.50, "std": 0.01}},
+                "test": {"average_precision": {"mean": 0.45, "std": 0.01}},
+            },
+        ]
+    }
+
+    fig_default = charts.build_evaluation_ap_figure(eval_data, selected_run="E05")
+    val_trace = next(t for t in fig_default.data if "Validation" in t.name)
+    test_trace = next(t for t in fig_default.data if "Test" in t.name)
+
+    # Auxiliary runs (T, E03H, E04H) are hidden by default; unknown code stays intact.
+    y_labels = list(test_trace.y)
+    assert len(y_labels) == 3
+    assert all("E05T" not in lbl and "E03H" not in lbl and "E04H" not in lbl for lbl in y_labels)
+    assert "CUSTOM_X" in y_labels
+    # Sorted by test AP ascending so highest test AP (E05) sits at the top (last item).
+    assert y_labels[-1] == "★ XGBoost · local (E05)"
+    # Error bar colors match dot colors instead of default black.
+    assert val_trace.error_x.color == charts.COLOR_BLUE
+    assert test_trace.error_x.color == charts.COLOR_GREEN
+
+    fig_all = charts.build_evaluation_ap_figure(
+        eval_data, selected_run="E05", include_auxiliary=True
+    )
+    test_trace_all = next(t for t in fig_all.data if "Test" in t.name)
+    assert len(test_trace_all.y) == 6
+    assert any("★ XGBoost · local (E05)" == lbl for lbl in test_trace_all.y)
+
+
+def test_comparisons_shows_13_rows_per_period_and_hollow_dots_when_ci_contains_zero() -> None:
+    comparisons = _make_13_comparisons()
+    fig = charts.build_comparisons_figure(
+        comparisons, metric="average_precision", period="all"
+    )
+
+    all_y = [label for trace in fig.data for label in trace.y]
+    assert len(all_y) == 13
+    assert len(set(all_y)) == 13
+    # Row labels contain only the comparison name; model codes live in hovertext.
+    assert all("E05" not in label and "E07" not in label for label in all_y)
+    assert any("E05" in txt and "E07" in txt for t in fig.data for txt in t.hovertext)
+
+    # Significant CIs use solid circles; CIs containing 0 use hollow open circles.
+    solid_trace = next(t for t in fig.data if t.marker.symbol == "circle")
+    hollow_trace = next(t for t in fig.data if t.marker.symbol == "circle-open")
+    assert len(solid_trace.y) == 7
+    assert len(hollow_trace.y) == 6
+    assert fig.layout.height == 40 * 13 + 120
+    assert any(s.x0 == 0 for s in fig.layout.shapes)
+
+
 def test_graph_figure_counts_nodes_edges_and_marks_center() -> None:
     graph_data = {
         "center": 10,
@@ -307,12 +461,12 @@ def test_graph_figure_counts_nodes_edges_and_marks_center() -> None:
     edge_trace = next(t for t in fig.data if t.name == "Dòng tiền")
     node_traces = [t for t in fig.data if t.name != "Dòng tiền"]
 
-    # Exact node and edge counts (each edge segment ends with None, plus 1 arrow annotation).
     assert sum(len(t.x) for t in node_traces) == 4
     assert sum(1 for v in edge_trace.x if v is None) == 4
     assert len(fig.layout.annotations) == 4
+    assert fig.layout.annotations[0].arrowcolor == charts.COLOR_ARROW
+    assert fig.layout.annotations[0].arrowwidth >= 2.0
 
-    # Center, alert, and normal nodes have distinct shapes and colors.
     by_name = {t.name: t for t in node_traces}
     assert set(by_name) == {"Giao dịch đang xem", "Cảnh báo", "Giao dịch thường"}
     assert list(by_name["Giao dịch đang xem"].customdata) == [10]
@@ -387,7 +541,6 @@ def test_charts_preserve_null_values_as_gaps_not_zero() -> None:
         assert trace.y[1] is None
         assert trace.connectgaps is False
 
-    # All three drift figures align on the exact same x-axis and use a single y-axis.
     assert list(metrics_fig.layout.xaxis.range) == list(illicit_fig.layout.xaxis.range)
     assert list(metrics_fig.layout.xaxis.range) == list(psi_fig.layout.xaxis.range)
     for fig in (metrics_fig, illicit_fig, psi_fig):
@@ -406,8 +559,9 @@ def test_charts_preserve_null_values_as_gaps_not_zero() -> None:
         },
         selected_run="E05",
     )
-    assert eval_fig.data[1].y[0] is None
-    assert "★ E05" in eval_fig.data[0].x[0]
+    test_trace = next(t for t in eval_fig.data if "Test" in t.name)
+    assert test_trace.x[0] is None
+    assert test_trace.y[0] == "★ XGBoost · local (E05)"
 
     comp_fig = charts.build_comparisons_figure(
         [
@@ -423,9 +577,27 @@ def test_charts_preserve_null_values_as_gaps_not_zero() -> None:
             }
         ],
         metric="average_precision",
+        period="all",
     )
     assert comp_fig.data[0].x[0] is None
     assert any(s.x0 == 0 for s in comp_fig.layout.shapes)
+
+
+def test_summarize_drift_psi_conclusion_condition() -> None:
+    silent = charts.summarize_drift(
+        _make_drift_payload(ap_before=0.88, ap_from=0.25, psi_before=0.50, psi_from=0.52)
+    )
+    assert silent["psi_insufficient"] is True
+
+    psi_jumped = charts.summarize_drift(
+        _make_drift_payload(ap_before=0.88, ap_from=0.25, psi_before=0.50, psi_from=0.70)
+    )
+    assert psi_jumped["psi_insufficient"] is False
+
+    ap_stable = charts.summarize_drift(
+        _make_drift_payload(ap_before=0.88, ap_from=0.70, psi_before=0.50, psi_from=0.52)
+    )
+    assert ap_stable["psi_insufficient"] is False
 
 
 # --- app.py tests (Streamlit AppTest) ---
@@ -443,7 +615,11 @@ def test_app_all_three_pages_run_without_error() -> None:
 
     at.sidebar.radio(key="page").set_value("Đánh giá").run()
     assert not at.exception
+    at.checkbox(key="show_auxiliary_runs").set_value(True).run()
+    assert not at.exception
     at.radio(key="comparison_metric").set_value("f1").run()
+    assert not at.exception
+    at.radio(key="comparison_period").set_value("from_43").run()
     assert not at.exception
 
     at.sidebar.radio(key="page").set_value("Drift").run()
@@ -466,25 +642,66 @@ def test_app_shows_startup_guide_when_api_is_down() -> None:
     assert "FINGUARD_API_URL" in rendered
 
 
-def test_app_changing_time_step_updates_metrics() -> None:
+def test_app_replay_metrics_format_and_drift_warning_threshold() -> None:
+    fake = FakeFinGuardClient()
     at = AppTest.from_file(str(APP_PATH), default_timeout=15)
-    at.session_state["api_client"] = FakeFinGuardClient()
+    at.session_state["api_client"] = fake
     at.run()
     assert not at.exception
 
     metrics_35 = {m.label: m.value for m in at.metric}
-    assert metrics_35["Số giao dịch"] == "1,200"
+    assert metrics_35["Số giao dịch"] == "1\u202f200"
     assert metrics_35["Số cảnh báo"] == "3"
-    assert metrics_35["Cảnh báo đúng (illicit)"] == "1"
+    assert metrics_35["Cảnh báo đúng (illicit)"] == "1 / 80"
     assert metrics_35["Cảnh báo sai (licit)"] == "1"
     assert metrics_35["Chưa có nhãn (unknown)"] == "1"
+    assert len(at.warning) == 0
 
-    at.slider(key="time_step").set_value(36).run()
+    # Step 42 (< drift_step 43): no drift warning; narrow space formatting for 5 507.
+    at.slider(key="time_step").set_value(42).run()
     assert not at.exception
+    metrics_42 = {m.label: m.value for m in at.metric}
+    assert metrics_42["Số giao dịch"] == "5\u202f507"
+    assert metrics_42["Cảnh báo đúng (illicit)"] == "1 / 50"
+    assert len(at.warning) == 0
 
-    metrics_36 = {m.label: m.value for m in at.metric}
-    assert metrics_36["Số giao dịch"] == "950"
-    assert metrics_36["Số cảnh báo"] == "2"
-    assert metrics_36["Cảnh báo đúng (illicit)"] == "2"
-    assert metrics_36["Cảnh báo sai (licit)"] == "0"
-    assert metrics_36["Chưa có nhãn (unknown)"] == "0"
+    # Step 43 (>= drift_step 43): warning appears with caught / total illicit count.
+    at.slider(key="time_step").set_value(43).run()
+    assert not at.exception
+    assert len(at.warning) == 1
+    assert "1 / 15" in at.warning[0].value
+
+    # /drift was fetched only once during the entire session.
+    assert fake.drift_calls == 1
+
+
+def test_app_drift_psi_conclusion_only_when_condition_holds() -> None:
+    # Condition holds: AP drops > 50% (0.88 -> 0.25) while aggregated PSI changes < 10%.
+    at_yes = AppTest.from_file(str(APP_PATH), default_timeout=15)
+    at_yes.session_state["api_client"] = FakeFinGuardClient(
+        drift_payload=_make_drift_payload(
+            ap_before=0.88, ap_from=0.25, psi_before=0.50, psi_from=0.52
+        )
+    )
+    at_yes.run()
+    at_yes.sidebar.radio(key="page").set_value("Drift").run()
+    assert not at_yes.exception
+    assert any(
+        "theo dõi phân phối đầu vào là chưa đủ" in w.value.lower()
+        for w in at_yes.warning
+    )
+
+    # Condition does not hold: aggregated PSI jumped by 40% (0.50 -> 0.70).
+    at_no = AppTest.from_file(str(APP_PATH), default_timeout=15)
+    at_no.session_state["api_client"] = FakeFinGuardClient(
+        drift_payload=_make_drift_payload(
+            ap_before=0.88, ap_from=0.25, psi_before=0.50, psi_from=0.70
+        )
+    )
+    at_no.run()
+    at_no.sidebar.radio(key="page").set_value("Drift").run()
+    assert not at_no.exception
+    assert not any(
+        "theo dõi phân phối đầu vào là chưa đủ" in w.value.lower()
+        for w in at_no.warning
+    )

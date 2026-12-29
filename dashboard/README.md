@@ -4,28 +4,37 @@ Giao diện Streamlit cho chuyên viên chống rửa tiền (AML), phát lại 
 
 ## Các trang
 
-- **Phát lại:** chọn time step 35–49 bằng thanh trượt hoặc nút Phát / Dừng; xem chỉ số cảnh báo (đúng, sai, chưa có nhãn — kèm ghi chú đây là dữ liệu lịch sử); chọn từng cảnh báo trong bảng để xem điểm, ngưỡng và mạng lưới dòng tiền 1–3 bước.
-- **Đánh giá:** so sánh Average Precision trên validation và test giữa các mô hình (làm nổi mô hình được chọn) và biểu đồ chênh lệch theo cặp kèm khoảng tin cậy 95%.
-- **Drift:** theo dõi AP và F1 theo time step với mốc bước 43; số giao dịch bất hợp pháp (illicit) và chỉ số PSI (local / aggregated) ở các biểu đồ riêng bên dưới trên cùng trục x.
+- **Phát lại:** chọn time step 35–49 bằng thanh trượt hoặc nút Phát / Dừng; xem chỉ số cảnh báo (kèm tỷ lệ bắt được trên tổng giao dịch bất hợp pháp và cảnh báo độ tin cậy từ mốc drift trở đi); chọn từng cảnh báo trong bảng để xem điểm, ngưỡng và mạng lưới dòng tiền 1–3 bước.
+- **Đánh giá:** biểu đồ chấm nằm ngang so sánh Average Precision trên validation và test (có tùy chọn hiện thêm thí nghiệm phụ và đối chứng, luôn làm nổi mô hình đang phục vụ) và biểu đồ so sánh theo cặp lọc theo giai đoạn kèm khoảng tin cậy 95%.
+- **Drift:** tổng hợp AP và PSI đặc trưng tổng hợp trước và từ mốc drift trở đi từ dữ liệu API; theo dõi AP, F1, số giao dịch bất hợp pháp (illicit) và chỉ số PSI theo time step trên cùng trục x.
 
 ## Biến môi trường
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `FINGUARD_API_URL` | `http://localhost:8000` | Địa chỉ gốc của FinGuard API |
+| `STREAMLIT_CLIENT_TOOLBAR_MODE` | `viewer` (trong Docker) | Đặt `viewer` để ẩn nút Deploy và thanh công cụ phát triển |
 
 ## Chạy cục bộ
 
-Khởi động FinGuard API trước, sau đó chạy từ thư mục gốc của dự án:
+Khởi động FinGuard API trước, sau đó chạy từ thư mục gốc của dự án (thêm `STREAMLIT_CLIENT_TOOLBAR_MODE=viewer` hoặc `--client.toolbarMode=viewer` để ẩn nút Deploy):
 
 ```powershell
+$env:STREAMLIT_CLIENT_TOOLBAR_MODE = "viewer"
 streamlit run dashboard/app.py
+```
+
+Hoặc truyền trực tiếp qua cờ dòng lệnh:
+
+```powershell
+streamlit run dashboard/app.py --client.toolbarMode=viewer
 ```
 
 Nếu API chạy ở địa chỉ khác:
 
 ```powershell
 $env:FINGUARD_API_URL = "http://127.0.0.1:8000"
+$env:STREAMLIT_CLIENT_TOOLBAR_MODE = "viewer"
 streamlit run dashboard/app.py
 ```
 
