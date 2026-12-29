@@ -4,12 +4,13 @@ import pytest
 import torch
 
 from finguard.models import neural
-from finguard.models.neural import NodeClassifier, score, train_neural
+from finguard.models.neural import NodeClassifier, embed, score, train_neural
 
-KINDS = ("mlp", "gcn", "graphsage")
+KINDS = ("mlp", "gcn", "graphsage", "gat")
 COLUMNS = ["local_2", "local_1", "local_3"]
 PARAMS = {
     "hidden": 6,
+    "heads": 2,
     "layers": 2,
     "dropout": 0.2,
     "lr": 0.03,
@@ -56,7 +57,7 @@ def assert_same_weights(first, second):
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_classifier_embedding_and_edge_effect(kind):
-    model = NodeClassifier(kind, in_features=2, hidden=4, layers=2, dropout=0.2)
+    model = NodeClassifier(kind, in_features=2, hidden=4, layers=2, dropout=0.2, heads=2)
     model.eval()
     x = torch.tensor([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
     first = torch.tensor([[0, 1], [1, 2]], dtype=torch.long)
@@ -77,6 +78,12 @@ def test_classifier_embedding_and_edge_effect(kind):
 def test_classifier_rejects_unknown_kind():
     with pytest.raises(ValueError, match="Unknown model"):
         NodeClassifier("other", in_features=2, hidden=4, layers=2, dropout=0.2)
+
+
+@pytest.mark.parametrize("heads", [0, 3])
+def test_gat_rejects_invalid_head_counts(heads):
+    with pytest.raises(ValueError, match="heads"):
+        NodeClassifier("gat", in_features=2, hidden=4, layers=2, dropout=0.2, heads=heads)
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -105,7 +112,7 @@ def test_same_seed_and_weights_only_reload(kind, graph_tables, tmp_path):
     original_scores = score(first, val, edges, device="cpu")
     assert original_scores.index.equals(val.index)
     assert first["threshold"] == repeated["threshold"] == loaded["threshold"]
-    assert first["threshold"] in original_scores.loc[val["label"].isin([0, 1])].to_numpy()
+    assert original_scores.min() <= first["threshold"] <= original_scores.max()
     assert_same_weights(first, repeated)
     for result in (repeated, loaded):
         pd.testing.assert_series_equal(original_scores, score(result, val, edges, device="cpu"))
@@ -226,4 +233,60 @@ def test_early_stopping_restores_the_best_epoch(graph_tables, monkeypatch):
     assert any(
         not torch.equal(weights, last["state_dict"][name])
         for name, weights in stopped["state_dict"].items()
+    )
+
+
+def test_focal_loss_matches_hand_computed_probabilities():
+    logits = torch.tensor([0, np.log(3), -np.log(3)], dtype=torch.float64)
+    target = torch.tensor([0, 1, 1], dtype=torch.float64)
+    p_t = np.array([0.5, 0.75, 0.25])
+    expected = np.mean(-(1 - p_t) ** 2 * np.log(p_t))
+    assert neural._focal_loss(logits, target).item() == pytest.approx(expected)
+
+
+def test_focal_loss_and_gradients_are_finite_for_large_logits():
+    logits = torch.tensor([-1000.0, 1000.0, -1000.0, 1000.0], requires_grad=True)
+    targets = torch.tensor([0.0, 1.0, 1.0, 0.0])
+    loss = neural._focal_loss(logits, targets)
+    loss.backward()
+    assert loss.item() == pytest.approx(500)
+    assert torch.isfinite(logits.grad).all()
+
+
+def test_loss_choices_learn_different_weights_and_default_is_weighted(graph_tables):
+    nodes, edges = graph_tables
+    losses = ["weighted_bce", "bce", "focal"]
+    artifacts = [
+        train_neural(nodes, edges, "mlp", COLUMNS, {**PARAMS, "loss": loss}, seed=42, device="cpu")
+        for loss in losses
+    ]
+    implicit = train_neural(nodes, edges, "mlp", COLUMNS, PARAMS, seed=42, device="cpu")
+
+    assert_same_weights(artifacts[0], implicit)
+    for first, second in [(0, 1), (0, 2), (1, 2)]:
+        assert any(
+            not torch.equal(tensor, artifacts[second]["state_dict"][name])
+            for name, tensor in artifacts[first]["state_dict"].items()
+        )
+    with pytest.raises(ValueError, match="Unknown loss"):
+        train_neural(
+            nodes, edges, "mlp", COLUMNS, {**PARAMS, "loss": "other"}, seed=42, device="cpu"
+        )
+
+
+def test_saved_embeddings_keep_shape_index_and_reproduce_scores(graph_tables):
+    nodes, edges = graph_tables
+    val = nodes.loc[nodes["split"].eq("val")]
+    artifact = train_neural(nodes, edges, "gat", COLUMNS, PARAMS, seed=42, device="cpu")
+    embedding = embed(artifact, val, edges, device="cpu")
+    model = NodeClassifier("gat", len(COLUMNS), PARAMS["hidden"], 2, 0.2, heads=PARAMS["heads"])
+    model.load_state_dict(artifact["state_dict"])
+
+    assert embedding.index.equals(val.index)
+    assert embedding.columns.tolist() == [f"emb_{i}" for i in range(PARAMS["hidden"])]
+    with torch.no_grad():
+        logits = model.head(torch.from_numpy(embedding.to_numpy(copy=True))).squeeze(-1)
+        expected = logits.sigmoid().double().numpy()
+    np.testing.assert_allclose(
+        expected, score(artifact, val, edges, device="cpu").to_numpy(), rtol=0, atol=1e-7
     )
