@@ -3,12 +3,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-import joblib
 import yaml
 
 from finguard.data.preprocessing import feature_columns, labelled, load_processed
 from finguard.evaluation.metrics import compute_metrics
-from finguard.models.baselines import train
+from finguard.models.baselines import save_model, train
 from finguard.tracking.mlflow_tracker import log_run, start_experiment
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,7 +64,7 @@ def main(argv=None, root: Path = ROOT) -> None:
             tags = {"experiment": experiment, "split": "val"}
             with TemporaryDirectory(dir=model_dir) as staging:
                 path = Path(staging) / f"{run_name}.joblib"
-                joblib.dump(artifact, path)
+                save_model(artifact, path)
                 log_run(run_name, run_params, metrics, tags)
                 path.replace(model_dir / path.name)
 

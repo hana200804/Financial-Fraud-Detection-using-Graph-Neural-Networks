@@ -1,3 +1,7 @@
+from pathlib import Path
+
+import joblib
+
 from finguard.data.preprocessing import labelled
 from finguard.evaluation.threshold import best_f1_threshold
 
@@ -35,3 +39,22 @@ def train(nodes, kind: str, columns: list[str], params: dict, seed: int) -> dict
     scores = model.predict_proba(x_val)[:, 1]
     threshold = best_f1_threshold(y_val, scores)
     return {"model": model, "columns": columns, "threshold": threshold}
+
+
+def save_model(artifact: dict, path: Path) -> None:
+    model = artifact["model"]
+    if hasattr(model, "get_booster"):
+        # A pickled booster saved on Linux failed to load on Windows. UBJSON is portable.
+        artifact = {**artifact, "model": model.get_booster().save_raw("ubj")}
+    joblib.dump(artifact, path)
+
+
+def load_model(path: Path) -> dict:
+    artifact = joblib.load(path)
+    if isinstance(artifact["model"], bytearray):
+        from xgboost import XGBClassifier
+
+        model = XGBClassifier()
+        model.load_model(artifact["model"])
+        artifact["model"] = model
+    return artifact

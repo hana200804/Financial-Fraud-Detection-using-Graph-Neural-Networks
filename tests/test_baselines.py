@@ -5,7 +5,7 @@ import pytest
 from sklearn.preprocessing import StandardScaler
 
 from finguard.data.preprocessing import labelled
-from finguard.models.baselines import build_model, train
+from finguard.models.baselines import build_model, load_model, save_model, train
 
 COLUMNS = ["local_2", "local_1"]
 PARAMS = {
@@ -50,8 +50,8 @@ def test_train_reproduces_validation_predictions_and_threshold(kind, nodes, tmp_
     result = train(nodes, kind, COLUMNS, PARAMS[kind], seed=42)
     repeated = train(nodes, kind, COLUMNS, PARAMS[kind], seed=42)
     path = tmp_path / "model.joblib"
-    joblib.dump(result, path)
-    loaded = joblib.load(path)
+    save_model(result, path)
+    loaded = load_model(path)
     x_val, _ = labelled(nodes, "val", COLUMNS)
 
     assert set(result) == {"model", "columns", "threshold"}
@@ -61,6 +61,9 @@ def test_train_reproduces_validation_predictions_and_threshold(kind, nodes, tmp_
     assert scores.min() <= result["threshold"] <= scores.max()
     if kind == "random_forest":
         assert loaded["model"].n_jobs == 1
+    if kind == "xgboost":
+        assert isinstance(joblib.load(path)["model"], bytearray)
+        assert loaded["model"].classes_.tolist() == [0, 1]
     for candidate in [repeated, loaded]:
         np.testing.assert_array_equal(scores, candidate["model"].predict_proba(x_val)[:, 1])
 
