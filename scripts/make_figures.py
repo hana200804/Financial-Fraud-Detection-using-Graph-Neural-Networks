@@ -1,0 +1,170 @@
+"""Render the report figures from the committed experiment summaries."""
+
+from pathlib import Path
+
+import matplotlib
+import pandas as pd
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator
+
+ROOT = Path(__file__).resolve().parents[1]
+BLUE, ORANGE, GREEN = "#2a78d6", "#eb6834", "#1baf7a"
+INK, GRAY = "#1e293b", "#68758a"
+SOURCES = (
+    "baseline_val_summary",
+    "neural_val_summary",
+    "hybrid_val_summary",
+    "ablation_val_summary",
+    "final_test_summary",
+    "final_test_by_step",
+    "final_comparisons",
+)
+
+
+def style_axis(ax, grid_axis):
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.spines["bottom"].set_color("#cbd5e1")
+    ax.tick_params(length=0, pad=7)
+    ax.set_axisbelow(True)
+    ax.grid(axis=grid_axis, color="#e5ebf2")
+
+
+def save(fig, output, filename):
+    fig.text(0.02, 0.014, f"Nguồn: reports/{filename}", color=GRAY, fontsize=10)
+    fig.get_layout_engine().set(rect=(0, 0.05, 1, 0.95))
+    fig.savefig(output, dpi=160, facecolor="white")
+    plt.close(fig)
+
+
+def plot_test_ap(validation, test, output):
+    main_runs = validation.loc[~validation["experiment"].str.endswith(("T", "H"))].copy()
+    hybrid = main_runs["mode"].notna()
+    main_runs["run"] = main_runs["experiment"]
+    main_runs.loc[hybrid, "run"] += "/" + main_runs.loc[hybrid, "mode"]
+    points = main_runs.merge(test, on="run", suffixes=("_val", "_test"), validate="one_to_one")
+    points = points.sort_values("average_precision_mean_test", ascending=False)
+    ranks = range(len(points))
+    val_ap = points["average_precision_mean_val"]
+    test_ap = points["average_precision_mean_test"]
+
+    fig, ax = plt.subplots(figsize=(9, 2 + 0.28 * len(points)), layout="constrained")
+    style_axis(ax, "x")
+    ax.hlines(ranks, test_ap, val_ap, color="#b4bfcc", linewidth=1.4)
+    ax.scatter(val_ap, ranks, color=BLUE, marker="o", label="Validation", zorder=3)
+    ax.scatter(test_ap, ranks, color=ORANGE, marker="D", label="Test", zorder=3)
+    ax.set(yticks=ranks, yticklabels=points["run"], xlabel="Average Precision (AP)", xlim=(0, 1.02))
+    ax.invert_yaxis()
+    ax.set_title("AP trên validation và test", loc="left", pad=38)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=2, frameon=False)
+    save(fig, output, "{baseline,neural,hybrid}_val_summary.csv · final_test_summary.csv")
+
+
+def plot_drift(by_step, output):
+    runs = ["E05", "E07", "E10", "E17/holdout"]
+    steps = range(35, 50)
+    rows = by_step.loc[by_step["time_step"].isin(steps) & by_step["run"].isin(runs)]
+    ap = rows.groupby(["time_step", "run"])["average_precision"].mean().unstack().reindex(steps)
+    illicit = rows.groupby("time_step")["illicit"].first().reindex(steps)
+
+    fig, (ax, counts) = plt.subplots(
+        2, 1, sharex=True, height_ratios=(3, 1), figsize=(9, 5.5), layout="constrained"
+    )
+    for run, color, marker, line in zip(
+        runs, [BLUE, GREEN, ORANGE, INK], ["o", "^", "s", "D"], ["-", "--", "-.", ":"]
+    ):
+        ax.plot(steps, ap[run], color=color, marker=marker, linestyle=line, label=run, markersize=4)
+    counts.bar(steps, illicit, color=BLUE, width=0.67, alpha=0.72)
+    for panel in (ax, counts):
+        style_axis(panel, "y")
+        panel.axvline(43, color=GRAY, linestyle="--", linewidth=1.2, zorder=0)
+    ax.set(ylabel="AP trung bình theo seed", ylim=(0, 1.05), xlim=(34.5, 49.5))
+    ax.set_title("AP giảm mạnh từ bước 43", loc="left", pad=38)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=4, frameon=False)
+    counts.set(xlabel="Bước thời gian", ylabel="Số giao dịch\nbất hợp pháp", xticks=steps)
+    counts.yaxis.set_major_locator(MaxNLocator(nbins=3, integer=True))
+    for label in counts.get_xticklabels():
+        if label.get_text() == "43":
+            label.set_fontweight("bold")
+    save(fig, output, "final_test_by_step.csv")
+
+
+def plot_hybrid_leakage(comparisons, output):
+    ap = comparisons.loc[
+        comparisons["metric"].eq("average_precision") & comparisons["period"].eq("all")
+    ].set_index(["a", "b"])
+    runs = ["E15", "E16", "E17"]
+    ranks = pd.Series(range(len(runs)))
+    fig, ax = plt.subplots(figsize=(9, 3.6), layout="constrained")
+    style_axis(ax, "x")
+    ax.axvline(0, color=GRAY, linestyle="--", linewidth=1.2, zorder=0)
+    for mode, controls, offset, color, marker in (
+        ("in_sample", ["E03", "E03", "E04"], -0.15, ORANGE, "s"),
+        ("holdout", ["E03H/holdout", "E03H/holdout", "E04H/holdout"], 0.15, GREEN, "o"),
+    ):
+        points = ap.loc[list(zip([f"{run}/{mode}" for run in runs], controls))]
+        positions = ranks + offset
+        ax.hlines(positions, points["low"], points["high"], color=color, linewidth=2)
+        ax.scatter(points["difference"], positions, color=color, marker=marker, label=mode, zorder=3)
+    ax.set(
+        yticks=ranks,
+        yticklabels=["E15 · RF + GCN (local)", "E16 · RF + GraphSAGE (local)", "E17 · RF + GCN (all)"],
+        xlabel="AP mô hình kết hợp − AP đối chứng (khoảng tin cậy 95%)",
+        ylim=(len(runs) - 0.5, -0.5),
+    )
+    ax.set_title("Thêm embedding làm giảm AP trên test", loc="left", pad=38)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=2, frameon=False)
+    save(fig, output, "final_comparisons.csv")
+
+
+def plot_edge_ablation(ablation, output):
+    variants = ["base", "no_edges", "random_edges", "degree_preserving"]
+    points = ablation.set_index("variant").loc[variants]
+    ap = points["average_precision_mean"]
+    ranks = range(len(variants))
+    fig, ax = plt.subplots(figsize=(8, 3.25), layout="constrained")
+    style_axis(ax, "x")
+    ax.scatter(ap, ranks, color=[BLUE, GRAY, ORANGE, GREEN], s=47, zorder=3)
+    for rank, value in zip(ranks, ap):
+        ax.annotate(
+            f"{value:.3f}".replace(".", ","), (value, rank), xytext=(8, 0),
+            textcoords="offset points", va="center",
+        )
+    ax.set(
+        yticks=ranks,
+        yticklabels=["Cạnh thật", "Không cạnh", "Cạnh ngẫu nhiên", "Cạnh giữ bậc"],
+        xlabel="AP validation (trung bình theo seed)",
+        ylim=(len(variants) - 0.5, -0.5),
+        xlim=(ap.min() - 0.015, ap.max() + 0.025),
+    )
+    ax.set_title("GraphSAGE đạt AP cao nhất với cạnh thật", loc="left", pad=14)
+    save(fig, output, "ablation_val_summary.csv")
+
+
+def main(root: Path = ROOT) -> None:
+    reports = root / "reports"
+    for source in SOURCES:
+        path = reports / f"{source}.csv"
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing report CSV: {path}")
+    data = {source: pd.read_csv(reports / f"{source}.csv") for source in SOURCES}
+    validation = pd.concat(
+        [data[f"{suite}_val_summary"] for suite in ("baseline", "neural", "hybrid")], ignore_index=True
+    )
+    output = root / "docs" / "figures"
+    output.mkdir(parents=True, exist_ok=True)
+    with plt.rc_context({
+        "font.family": "DejaVu Sans", "font.size": 11, "axes.titleweight": "bold",
+        "axes.labelcolor": INK, "text.color": INK, "xtick.color": INK, "ytick.color": INK,
+        "axes.facecolor": "white", "figure.facecolor": "white",
+    }):
+        plot_test_ap(validation, data["final_test_summary"], output / "test_ap.png")
+        plot_drift(data["final_test_by_step"], output / "drift.png")
+        plot_hybrid_leakage(data["final_comparisons"], output / "hybrid_leakage.png")
+        plot_edge_ablation(data["ablation_val_summary"], output / "edge_ablation.png")
+
+
+if __name__ == "__main__":
+    main()

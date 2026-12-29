@@ -1,71 +1,104 @@
 # FinGuard
 
-Phát hiện giao dịch bất hợp pháp bằng Graph Neural Networks, phục vụ phòng chống rửa tiền (AML). Dữ liệu là [Elliptic Bitcoin Dataset](https://arxiv.org/abs/1908.02591): 203.769 giao dịch, 234.355 dòng tiền, 49 time step.
+FinGuard đánh giá mô hình dạng cây và mạng nơ-ron đồ thị (GNN) để xếp hạng giao dịch Bitcoin bất hợp pháp trên bộ dữ liệu Elliptic, rồi phát lại cảnh báo lịch sử qua một ứng dụng AML.
 
-## Câu hỏi nghiên cứu
+## Kết quả trên tập test
 
-- **RQ1.** Cấu trúc đồ thị có cải thiện khả năng phát hiện giao dịch bất hợp pháp không?
-- **RQ2.** Cách nào khai thác đồ thị tốt nhất: feature thủ công, GNN hay mô hình kết hợp?
-- **RQ3.** Các mô hình phản ứng thế nào khi phân phối dữ liệu thay đổi ở time step 43?
-- **RQ4.** Đánh đổi giữa chất lượng dự đoán và chi phí inference ra sao?
+Tập test gồm các bước thời gian 35–49. AP (Average Precision) đo chất lượng xếp hạng giao dịch illicit. F1 đo chất lượng cảnh báo tại ngưỡng chọn trên validation. Bảng dùng trung bình qua 5 seed từ [kết quả test](reports/final_test_summary.csv).
 
-## Cách đánh giá
-
-| | Time step | Illicit | Licit |
+| Mô hình | Đặc trưng | AP | F1 |
 |---|---|---:|---:|
-| Train | 1–29 | 2.871 | 23.510 |
-| Validation | 30–34 | 591 | 2.922 |
-| Test | 35–49 | 1.083 | 15.587 |
+| **E05 · XGBoost được chọn trước khi mở test** | Cục bộ | **0,769** | 0,712 |
+| E06 · XGBoost | Cục bộ + tổng hợp | 0,773 | 0,651 |
+| E05T · XGBoost, thí nghiệm phụ | Cục bộ + bước thời gian | 0,780 | 0,717 |
+| E03 · Random Forest | Cục bộ | 0,739 | 0,729 |
+| E11 · GAT | Cục bộ | 0,620 | 0,583 |
+| E17/holdout · Random Forest + GCN | Cục bộ + tổng hợp + embedding | 0,747 | 0,746 |
 
-- Chia theo thời gian, không chia ngẫu nhiên. Giao dịch unknown được giữ trong đồ thị nhưng không dùng để tính loss và metric.
-- Metric chính: Average Precision và F1 của lớp illicit. Mỗi thí nghiệm chạy 5 seed.
-- Kết quả trên tập test chỉ được xem ở tuần 5, sau khi đã khóa cấu hình mô hình.
+## Ba phát hiện chính
 
-## Cài đặt
+1. **GNN không thắng XGBoost về AP.** E05 dẫn đầu nhóm chính trên validation (0,988), nhưng không có AP test cao nhất. E06 ngang E05 theo so sánh cặp (khoảng tin cậy 95% của hiệu AP từ −0,002 đến +0,010). E05T có AP cao hơn, nhưng đã thuộc nhóm phụ vì bước thời gian khi dự đoán nằm ngoài khoảng huấn luyện. Giữ E05 theo lựa chọn đã khóa trước khi xem test. [Cấu hình đã khóa](configs/final.yaml) · [So sánh theo cặp](reports/final_comparisons.csv)
+2. **Tách dữ liệu huấn luyện giúp mô hình kết hợp mất ít AP hơn.** Huấn luyện GNN và Random Forest trên các bước riêng giảm rủi ro rò rỉ nhãn qua embedding. Cả hai cách ghép đều giảm AP test so với Random Forest dùng cùng các bước huấn luyện rừng và cùng bộ đặc trưng gốc. [So sánh theo cặp](reports/final_comparisons.csv)
+3. **Mọi mô hình gần như mất tác dụng từ bước 43, và PSI không báo trước.** AP trung bình theo bước của E05 giảm từ 0,900 xuống 0,094. Phát hiện cú sụp khi vận hành cần phản hồi từ kết quả điều tra cảnh báo. [AP theo bước](reports/final_test_by_step.csv) · [Phân tích cuối](notebooks/05_final_analysis.ipynb)
 
-Cần Python 3.12 trở lên.
+## Hệ thống
+
+```mermaid
+flowchart LR
+    A["Elliptic CSV"] --> B["Kiểm tra và tạo Parquet"]
+    B --> C["Huấn luyện và chọn E05 trên validation"]
+    C --> D["Chấm điểm test và đóng gói data/serving"]
+    D --> E["FastAPI"]
+    E --> F["Streamlit · Phát lại, Đánh giá, Drift"]
+```
+
+![AP của XGBoost, MLP, GraphSAGE và mô hình kết hợp giảm tại bước 43. Số giao dịch illicit nằm ở ô dưới.](docs/figures/drift.png)
+
+## Cách chạy lại
+
+Chạy các lệnh PowerShell sau từ thư mục gốc. Cần Python 3.12 trở lên và Docker Compose cho phần demo.
+
+**1. Cài môi trường và chuẩn bị dữ liệu Elliptic.**
 
 ```powershell
 python -m venv .venv
-# Có GPU NVIDIA thì cài bản CUDA trước; không có thì bỏ qua dòng này
-.venv\Scripts\python.exe -m pip install "torch<2.15" --index-url https://download.pytorch.org/whl/cu130
-.venv\Scripts\python.exe -m pip install -e ".[dev]"
+$py = '.venv\Scripts\python.exe'
+# Với GPU NVIDIA tương thích CUDA 13, cài bản Torch CUDA trước dòng pip tiếp theo.
+# & $py -m pip install 'torch<2.15' --index-url https://download.pytorch.org/whl/cu130
+& $py -m pip install -e '.[dev]'
+& $py scripts/prepare_data.py
 ```
 
-## Chạy
+**2. Huấn luyện và đánh giá trên validation.** Có thể chạy phần huấn luyện nặng trên Google Colab theo các notebook trong `colab/`, rồi đưa `models/` về thư mục gốc để dùng tiếp với cùng bộ artifact.
 
 ```powershell
-.venv\Scripts\python.exe scripts/prepare_data.py    # tải và kiểm tra dữ liệu, tạo data/processed/
-.venv\Scripts\python.exe -m pytest
+& $py scripts/train_baselines.py
+& $py scripts/evaluate.py --suite baseline
+& $py scripts/train_neural.py
+& $py scripts/evaluate.py --suite neural
+& $py scripts/train_hybrid.py
+& $py scripts/run_ablation.py
 ```
 
-Phần train nặng chạy trên Google Colab: mở `colab/week<N>.ipynb` từ GitHub trên Colab rồi chọn **Runtime > Run all**. Test tự chạy trên GitHub Actions ở mỗi pull request.
+**3. Chấm test sau khi xác nhận `configs/final.yaml` đã được commit.** Giao thức gốc nới kiểm tra tái lập riêng cho Logistic Regression trước khi mở test. [Nghiệm thu tuần 5](docs/tasks/week5/README.md#kết-quả-nghiệm-thu-30122026)
 
-## Cấu trúc
+```powershell
+& $py scripts/predict_test.py --unlock-test
+& $py scripts/analyze_final.py --unlock-test
+& $py scripts/benchmark_inference.py
+& $py scripts/make_figures.py
+```
+
+Có thể vẽ lại hình từ các CSV đã commit bằng `scripts/make_figures.py` ngay sau khi cài môi trường.
+
+**4. Tạo `data/serving/` trước khi chạy Compose.** Thư mục này không có trong Git. Script đóng gói cần `data/processed/`, mô hình E05 đã lưu và `data/predictions/test_scores.parquet` được tạo ở các bước trên. Nếu đã có `serving.zip` từ `colab/week6.sh`, có thể giải nén vào thư mục gốc để lấy `data/serving/`.
+
+```powershell
+& $py scripts/build_serving.py --unlock-test
+docker compose up --build
+```
+
+Mở [dashboard](http://127.0.0.1:8501) hoặc [tài liệu API](http://127.0.0.1:8000/docs). Chạy `& $py -m pytest` để kiểm tra cục bộ. GitHub Actions chạy kiểm thử trên pull request.
+
+## Cấu trúc thư mục
 
 | Thư mục | Nội dung |
 |---|---|
-| `configs/` | Số liệu kỳ vọng của dữ liệu, cách chia tập, tham số mô hình |
-| `src/finguard/` | Code chính |
-| `scripts/` | Lệnh chạy từng bước |
-| `colab/` | Công việc chạy trên Google Colab |
-| `notebooks/` | Phân tích dữ liệu và kết quả |
-| `tests/` | Kiểm thử, chạy được mà không cần tải dữ liệu |
-| `docs/tasks/` | Đề bài và kết quả nghiệm thu từng tuần |
+| `configs/` | Phân chia theo thời gian, tham số mô hình, lựa chọn đã khóa |
+| `src/finguard/` | Xử lý dữ liệu, mô hình, đánh giá và API |
+| `scripts/`, `colab/` | Lệnh chạy và quy trình trên Google Colab |
+| `dashboard/` | Ứng dụng Streamlit gọi API qua HTTP |
+| `reports/`, `docs/figures/` | CSV kết quả và hình dựng từ CSV |
+| `notebooks/`, `docs/tasks/` | Phân tích và nghiệm thu từng giai đoạn |
+| `tests/` | Kiểm thử tự động với dữ liệu mẫu |
 
-## Tiến độ
+## Hạn chế
 
-- [x] Tuần 1: data pipeline, đồ thị, [EDA](notebooks/01_eda.ipynb)
-- [x] Tuần 2: [baseline](notebooks/02_baseline_analysis.ipynb), cách đánh giá, MLflow
-- [x] Tuần 3: [MLP, GCN, GraphSAGE](notebooks/03_gnn_analysis.ipynb)
-- [x] Tuần 4: [GAT, mô hình kết hợp và ablation](notebooks/04_ablation_analysis.ipynb)
-- [x] Tuần 5: [đánh giá cuối trên tập test, drift, phân tích lỗi](notebooks/05_final_analysis.ipynb)
-- [x] Tuần 6: FastAPI, Docker, GitHub Actions
-- [ ] Tuần 7: Streamlit, phát lại giao dịch theo thời gian
-- [ ] Tuần 8: báo cáo, hoàn thiện
+- Hệ thống chỉ chấm được giao dịch có sẵn trong bộ dữ liệu vì đặc trưng đã được ẩn danh.
+- Bên phát hành chuẩn hóa đặc trưng trên cả 49 bước, nên dữ liệu chứa thông tin về phân phối của giai đoạn test.
+- Bước 32 chứa 342 trong 591 giao dịch illicit của validation. Điểm ở tập này nhạy với một lát cắt thời gian.
 
-## Hạn chế đã biết
+## Báo cáo và notebook
 
-- Features đã được bên phát hành chuẩn hóa trên cả 49 time step, nên thông tin phân phối của tập test đã lẫn vào từ trước.
-- Time step 32 chiếm 342 trong 591 giao dịch illicit của validation.
-- Features ẩn danh, nên hệ thống chỉ chấm điểm được giao dịch có sẵn trong dataset, không chấm được giao dịch mới.
+- [Báo cáo kỹ thuật, nguồn số liệu và bảng test đầy đủ](docs/report.md)
+- [Khám phá dữ liệu](notebooks/01_eda.ipynb) · [Baseline](notebooks/02_baseline_analysis.ipynb) · [GNN](notebooks/03_gnn_analysis.ipynb) · [Hybrid và ablation](notebooks/04_ablation_analysis.ipynb) · [Test và drift](notebooks/05_final_analysis.ipynb)
