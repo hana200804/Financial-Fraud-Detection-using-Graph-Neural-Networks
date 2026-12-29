@@ -1,0 +1,19 @@
+services:
+  api:
+    build:
+      context: .
+      args:
+        EXTRAS: ${FINGUARD_EXTRAS:-api}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - "./data/serving:/app/data/serving:ro"
+  dashboard:
+    build: ./dashboard
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      FINGUARD_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy

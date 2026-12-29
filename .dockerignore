@@ -1,0 +1,7 @@
+*
+!pyproject.toml
+!src/
+!src/finguard/
+!src/finguard/**
+**/__pycache__
+**/*.pyc

@@ -9,7 +9,6 @@ description = "Illicit transaction detection on the Elliptic Bitcoin graph for a
 requires-python = ">=3.12"
 dependencies = [
     "joblib",
-    "mlflow>=3,<4",
     "numpy",
     "pandas>=2.2",
     "pyarrow",
@@ -17,14 +16,19 @@ dependencies = [
     # Saved models are pickles, so training and serving need the same version.
     # Windows Smart App Control blocks the tree modules of 1.10.0.
     "scikit-learn==1.9.0",
-    # PyG 2.8 still calls torch.jit.script, which newer torch removed.
-    "torch>=2.6,<2.15",
-    "torch-geometric>=2.6",
     "xgboost==3.5.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "matplotlib", "nbclient", "ipykernel"]
+graph = [
+    # PyG 2.8 still calls torch.jit.script, which newer torch removed.
+    "torch>=2.6,<2.15",
+    "torch-geometric>=2.6",
+]
+train = ["finguard-aml[graph]", "mlflow>=3,<4"]
+api = ["fastapi", "uvicorn"]
+dashboard = ["streamlit", "plotly", "networkx", "httpx"]
+dev = ["finguard-aml[train,api,dashboard]", "pytest", "matplotlib", "nbclient", "ipykernel"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
