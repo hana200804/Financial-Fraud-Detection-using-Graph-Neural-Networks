@@ -4,7 +4,6 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
 import yaml
@@ -12,6 +11,7 @@ import yaml
 from finguard.data.preprocessing import labelled, load_processed
 from finguard.evaluation.metrics import compute_metrics
 from finguard.evaluation.temporal import COLUMNS as TEMPORAL_COLUMNS, metrics_by_step
+from finguard.models.baselines import load_model
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -104,7 +104,7 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> None:
     run_rows = []
     step_frames = []
     for path in model_paths:
-        artifact = joblib.load(path)
+        artifact = load_model(path)
         experiment = str(artifact["experiment"])
         seed = int(artifact["seed"])
         model = artifact["model"]
