@@ -60,9 +60,19 @@ bootstrap: {samples: 1000, seed: 42}
 
 ## Tiêu chí nghiệm thu
 
-- [ ] Test pass trên GitHub Actions.
-- [ ] `final.yaml` được commit trước lần chạy có `--unlock-test`, kiểm tra được bằng lịch sử git.
-- [ ] 1.083 giao dịch illicit và 15.587 licit cho mỗi mô hình; mỗi thí nghiệm đủ 5 seed.
-- [ ] Claude tính lại AP và F1 từ `test_scores.parquet` bằng script riêng, khớp với CSV.
-- [ ] Khoảng tin cậy có kiểm tra bằng dữ liệu giả đã biết đáp án.
-- [ ] Kết luận nêu cả phần không như mong đợi.
+- [x] Test pass trên GitHub Actions.
+- [x] `final.yaml` được commit trước lần chạy có `--unlock-test`, kiểm tra được bằng lịch sử git.
+- [x] 1.083 giao dịch illicit và 15.587 licit cho mỗi mô hình; mỗi thí nghiệm đủ 5 seed.
+- [x] Claude tính lại AP và F1 từ `test_scores.parquet` bằng script riêng, khớp với CSV.
+- [x] Khoảng tin cậy có kiểm tra bằng dữ liệu giả đã biết đáp án.
+- [x] Kết luận nêu cả phần không như mong đợi.
+
+## Kết quả nghiệm thu (30/12/2026)
+
+Đạt cả 7 tiêu chí. Tập test được mở một lần trên Colab, sau khi `final.yaml` đã chốt ở commit `ffd833c`.
+
+- 40 baseline dạng cây (E03–E06 và bản phụ đuôi `T`, 5 seed) khi train lại cho AP trùng hoàn toàn với tuần 2.
+- Logistic Regression lệch tới 0,003 AP giữa các loại CPU, vì thuật toán tối ưu dừng trước khi hội tụ hẳn. Bước kiểm tra được nới riêng cho mô hình này **trước khi** mở test. Nó không được chọn và không nằm trong 13 phép so sánh.
+- Claude tính lại AP và F1 của 140 lượt từ `test_scores.parquet`: lệch dưới 1e-15. Khoảng tin cậy AP của 13 phép so sánh cũng khớp với một bootstrap viết riêng.
+- 8 file mô hình cổ điển từ Colab mở được trên Windows và cho đúng điểm, không giao dịch nào đổi cảnh báo.
+- Sau khi mở test chỉ sửa cách vẽ biểu đồ và phần kết luận trong notebook 05, không sửa mô hình, ngưỡng hay phép so sánh.
