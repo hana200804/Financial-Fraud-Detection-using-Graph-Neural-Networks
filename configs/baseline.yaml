@@ -1,0 +1,33 @@
+params:
+  # Logistic Regression and Random Forest follow Weber et al. 2019:
+  # scikit-learn defaults, and 50 trees with 50 max features.
+  logistic_regression:
+    max_iter: 2000
+  random_forest:
+    n_estimators: 50
+    max_features: 50
+    n_jobs: -1
+  xgboost:
+    n_estimators: 1000
+    learning_rate: 0.05
+    max_depth: 6
+    subsample: 0.8
+    colsample_bytree: 0.8
+    eval_metric: aucpr
+    early_stopping_rounds: 50
+
+experiments:
+  # Main experiments: time_step is metadata only (93 or 165 features).
+  E01: {model: logistic_regression, features: local, with_time_step: false}
+  E02: {model: logistic_regression, features: all, with_time_step: false}
+  E03: {model: random_forest, features: local, with_time_step: false}
+  E04: {model: random_forest, features: all, with_time_step: false}
+  E05: {model: xgboost, features: local, with_time_step: false}
+  E06: {model: xgboost, features: all, with_time_step: false}
+  # Supplementary: time_step as a feature (94 or 166), the representation used in the paper.
+  E01T: {model: logistic_regression, features: local, with_time_step: true}
+  E02T: {model: logistic_regression, features: all, with_time_step: true}
+  E03T: {model: random_forest, features: local, with_time_step: true}
+  E04T: {model: random_forest, features: all, with_time_step: true}
+  E05T: {model: xgboost, features: local, with_time_step: true}
+  E06T: {model: xgboost, features: all, with_time_step: true}
