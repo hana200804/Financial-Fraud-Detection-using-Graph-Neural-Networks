@@ -16,12 +16,16 @@ if _DASHBOARD_DIR not in sys.path:
 from charts import (
     LABEL_VI,
     METRIC_LABELS,
+    PERIOD_LABELS,
     build_comparisons_figure,
     build_drift_illicit_figure,
     build_drift_metrics_figure,
     build_drift_psi_figure,
     build_evaluation_ap_figure,
     build_transaction_graph_figure,
+    format_int,
+    format_run_label,
+    summarize_drift,
 )
 from client import (
     DEFAULT_API_URL,
@@ -39,6 +43,21 @@ def _get_client() -> Any:
     if "api_client" not in st.session_state:
         st.session_state["api_client"] = FinGuardClient()
     return st.session_state["api_client"]
+
+
+def _get_drift_data(api: Any) -> dict[str, Any]:
+    """Fetch /drift at most once per session and cache both payload and drift_step."""
+    if "drift_data" not in st.session_state:
+        data = api.drift()
+        st.session_state["drift_data"] = data
+        st.session_state["drift_step"] = int(data.get("drift_step", 43))
+    return st.session_state["drift_data"]
+
+
+def _get_drift_step(api: Any) -> int:
+    if "drift_step" not in st.session_state:
+        _get_drift_data(api)
+    return int(st.session_state["drift_step"])
 
 
 def _fetch_all_alerts(api: Any, step: int) -> list[dict[str, Any]]:
@@ -68,6 +87,10 @@ def _selected_row_indices(event: Any) -> list[int]:
     if rows is None and isinstance(selection, dict):
         rows = selection.get("rows")
     return list(rows) if rows else []
+
+
+def _fmt_metric(value: float | None) -> str:
+    return "Không xác định" if value is None else f"{value:.3f}"
 
 
 def _render_api_unavailable(api_url: str, reason: str) -> None:
@@ -127,19 +150,31 @@ def _render_replay_page(api: Any) -> None:
             st.session_state["advance_step"] = False
             st.rerun()
 
+    drift_step = _get_drift_step(api)
     snapshot = api.snapshot(step)
     alerts = _fetch_all_alerts(api, step)
 
     true_alerts = sum(1 for item in alerts if item.get("label") == "illicit")
     false_alerts = sum(1 for item in alerts if item.get("label") == "licit")
     unknown_alerts = sum(1 for item in alerts if item.get("label") == "unknown")
+    total_illicit = int((snapshot.get("labels") or {}).get("illicit", 0))
+
+    if step >= drift_step:
+        st.warning(
+            f"Mô hình không còn đáng tin ở giai đoạn từ bước {drift_step} trở đi: "
+            f"bước {step} chỉ bắt được {format_int(true_alerts)} / {format_int(total_illicit)} "
+            "giao dịch bất hợp pháp."
+        )
 
     m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("Số giao dịch", f"{int(snapshot['transactions']):,}")
-    m2.metric("Số cảnh báo", f"{int(snapshot['alerts']):,}")
-    m3.metric("Cảnh báo đúng (illicit)", f"{true_alerts:,}")
-    m4.metric("Cảnh báo sai (licit)", f"{false_alerts:,}")
-    m5.metric("Chưa có nhãn (unknown)", f"{unknown_alerts:,}")
+    m1.metric("Số giao dịch", format_int(snapshot["transactions"]))
+    m2.metric("Số cảnh báo", format_int(snapshot["alerts"]))
+    m3.metric(
+        "Cảnh báo đúng (illicit)",
+        f"{format_int(true_alerts)} / {format_int(total_illicit)}",
+    )
+    m4.metric("Cảnh báo sai (licit)", format_int(false_alerts))
+    m5.metric("Chưa có nhãn (unknown)", format_int(unknown_alerts))
 
     st.caption(
         "Lưu ý: Cột nhãn (bất hợp pháp / hợp pháp / chưa có nhãn) chỉ xuất hiện để đối chiếu "
@@ -221,7 +256,7 @@ def _render_replay_page(api: Any) -> None:
         d3.metric("Trạng thái", "Cảnh báo" if risk.get("alert") else "Bình thường")
         d4.metric(
             "Bậc vào / ra",
-            f"{int(tx_info['in_degree'])} / {int(tx_info['out_degree'])}",
+            f"{format_int(tx_info['in_degree'])} / {format_int(tx_info['out_degree'])}",
         )
 
         st.plotly_chart(build_transaction_graph_figure(graph), width="stretch")
@@ -248,41 +283,87 @@ def _render_evaluation_page(api: Any) -> None:
         threshold = selected.get("threshold")
         thresh_txt = f"{float(threshold):.4f}" if threshold is not None else "không rõ"
         st.info(
-            f"Mô hình đang phục vụ: **{selected_run}** "
+            f"Mô hình đang phục vụ: **{format_run_label(str(selected_run))}** "
             f"(seed {selected.get('seed', '?')}, ngưỡng cảnh báo {thresh_txt})."
         )
 
+    show_auxiliary = st.checkbox(
+        "Hiện cả thí nghiệm phụ và đối chứng",
+        value=False,
+        key="show_auxiliary_runs",
+    )
     st.plotly_chart(
-        build_evaluation_ap_figure(eval_data, selected_run=selected_run),
+        build_evaluation_ap_figure(
+            eval_data,
+            selected_run=selected_run,
+            include_auxiliary=show_auxiliary,
+        ),
         width="stretch",
     )
 
     st.subheader("So sánh theo cặp kèm khoảng tin cậy 95%")
-    metric_choice = st.radio(
-        "Chỉ số so sánh",
-        options=["average_precision", "f1"],
-        format_func=lambda key: METRIC_LABELS.get(key, key),
-        horizontal=True,
-        key="comparison_metric",
-    )
+    ctrl_metric, ctrl_period = st.columns(2)
+    with ctrl_metric:
+        metric_choice = st.radio(
+            "Chỉ số so sánh",
+            options=["average_precision", "f1"],
+            format_func=lambda key: METRIC_LABELS.get(key, key),
+            horizontal=True,
+            key="comparison_metric",
+        )
+    with ctrl_period:
+        period_choice = st.radio(
+            "Giai đoạn",
+            options=["all", "before_43", "from_43"],
+            format_func=lambda key: PERIOD_LABELS.get(key, key),
+            horizontal=True,
+            key="comparison_period",
+        )
+
     st.plotly_chart(
         build_comparisons_figure(
             eval_data.get("comparisons") or [],
             metric=metric_choice,
+            period=period_choice,
         ),
         width="stretch",
+    )
+    st.caption(
+        "Cách đọc: Chấm nằm bên phải đường mốc 0 nghĩa là mô hình A cao hơn mô hình B. "
+        "Chấm đặc biểu thị khoảng tin cậy 95% không chứa 0 (khác biệt rõ rệt); "
+        "chấm rỗng biểu thị khoảng tin cậy chứa 0 (chưa đủ bằng chứng khác biệt). "
+        "Di chuột vào từng điểm để xem mã A, B, hiệu số và khoảng tin cậy."
     )
 
 
 def _render_drift_page(api: Any) -> None:
     st.header("Theo dõi dịch chuyển dữ liệu (Drift)")
 
-    drift_data = api.drift()
-    drift_step = int(drift_data.get("drift_step", 43))
-    st.info(
-        f"Mốc biến động thị trường nằm ở **bước {drift_step}**. Khi PSI tăng mạnh và "
-        "AP/F1 suy giảm, chuyên viên cần giảm mức tin cậy tự động và tăng cường rà soát thủ công."
+    drift_data = _get_drift_data(api)
+    summary = summarize_drift(drift_data)
+    drift_step = summary["drift_step"]
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric(f"AP trung bình (trước bước {drift_step})", _fmt_metric(summary["ap_before"]))
+    c2.metric(f"AP trung bình (từ bước {drift_step})", _fmt_metric(summary["ap_from"]))
+    c3.metric(
+        f"PSI đặc trưng tổng hợp (trước bước {drift_step})",
+        _fmt_metric(summary["psi_agg_before"]),
     )
+    c4.metric(
+        f"PSI đặc trưng tổng hợp (từ bước {drift_step})",
+        _fmt_metric(summary["psi_agg_from"]),
+    )
+
+    if summary["psi_insufficient"]:
+        st.warning(
+            f"Từ bước {drift_step} trở đi, AP trung bình giảm hơn một nửa "
+            f"({_fmt_metric(summary['ap_before'])} xuống {_fmt_metric(summary['ap_from'])}) "
+            f"trong khi PSI đặc trưng tổng hợp thay đổi dưới 10% "
+            f"({_fmt_metric(summary['psi_agg_before'])} so với {_fmt_metric(summary['psi_agg_from'])}). "
+            "Theo dõi phân phối đầu vào là chưa đủ: cần đối chiếu cảnh báo với kết quả điều tra "
+            "và train lại mô hình khi có nhãn mới."
+        )
 
     st.plotly_chart(build_drift_metrics_figure(drift_data), width="stretch")
     st.plotly_chart(build_drift_illicit_figure(drift_data), width="stretch")
@@ -312,7 +393,9 @@ def main() -> None:
         return
 
     st.sidebar.title("FinGuard AML")
-    st.sidebar.caption(f"Mô hình đang chạy: **{health.get('model', 'không rõ')}**")
+    model_id = health.get("model")
+    model_txt = format_run_label(str(model_id)) if model_id else "không rõ"
+    st.sidebar.caption(f"Mô hình đang chạy: **{model_txt}**")
     page = st.sidebar.radio(
         "Trang",
         options=["Phát lại", "Đánh giá", "Drift"],
