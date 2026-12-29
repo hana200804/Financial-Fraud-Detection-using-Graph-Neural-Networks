@@ -56,8 +56,29 @@ Giới hạn: `hops` 1–3, `limit` 1–500, `offset` từ 0, `tx_ids` 1–100 p
 
 ## Tiêu chí nghiệm thu
 
-- [ ] Test pass trên GitHub Actions; image build được và `GET /health` trả 200 từ container.
-- [ ] `POST /predict` cho điểm bằng điểm lưu sẵn, lệch không quá 1e-6.
-- [ ] Alert của từng time step khớp với `final_test_by_step.csv` khi tính lại trên giao dịch có nhãn.
-- [ ] Có số đo p50, p95 và số request mỗi giây, ghi rõ máy đo.
-- [ ] Container chạy bằng user thường, dữ liệu gắn vào ở chế độ chỉ đọc.
+- [x] Test pass trên GitHub Actions; image build được và `GET /health` trả 200 từ container.
+- [x] `POST /predict` cho điểm bằng điểm lưu sẵn, lệch không quá 1e-6.
+- [x] Alert của từng time step khớp với `final_test_by_step.csv` khi tính lại trên giao dịch có nhãn.
+- [x] Có số đo p50, p95 và số request mỗi giây, ghi rõ máy đo.
+- [x] Container chạy bằng user thường, dữ liệu gắn vào ở chế độ chỉ đọc.
+
+## Kết quả nghiệm thu (30/12/2026)
+
+Đạt cả 5 tiêu chí. `colab/week6.sh` chạy trên Colab với dữ liệu thật; phần container chạy trên GitHub Actions với dữ liệu mẫu.
+
+- `POST /predict` tính lại điểm cho cả 67.504 giao dịch: lệch 0 so với điểm lưu sẵn.
+- Cảnh báo lấy từ API cho ra đúng F1 của cả 15 time step trong `final_test_by_step.csv`.
+- Container chạy với hệ thống file chỉ đọc và user thường, `GET /health` trả 200.
+
+Độ trễ trên CPU Intel Xeon 2.00GHz của Colab, 800 request mỗi dòng, máy đo và API nằm trên cùng máy:
+
+| Request | Số kết nối | p50 (ms) | p95 (ms) | Request/giây |
+|---|---:|---:|---:|---:|
+| `GET /transactions/{id}/risk` | 1 | 1,0 | 1,3 | 946 |
+| `GET /transactions/{id}/risk` | 8 | 6,1 | 9,5 | 1.240 |
+| `POST /predict`, 1 giao dịch | 1 | 6,4 | 10,0 | 139 |
+| `POST /predict`, 1 giao dịch | 8 | 50,9 | 74,3 | 150 |
+| `POST /predict`, 100 giao dịch | 1 | 8,4 | 12,5 | 107 |
+| `POST /predict`, 100 giao dịch | 8 | 61,0 | 88,1 | 126 |
+
+`/predict` không nhanh hơn khi có 8 kết nối, vì mỗi lần chấm đã dùng hết CPU. Gộp 100 giao dịch vào một request gần như không tốn thêm thời gian.
