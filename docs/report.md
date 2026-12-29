@@ -87,6 +87,8 @@ Trên validation, ablation cho AP 0,956 với cạnh thật, 0,948 khi bỏ cạ
 
 Tách thời gian giảm mức mất AP trong cả ba cặp. Hiệu AP vẫn âm ở cả sáu so sánh. E15 và E17 holdout tăng F1 lần lượt 0,020 (KTC [+0,008, +0,031]) và 0,066 (KTC [+0,055, +0,076]). F1 phản ánh hiệu quả của ngưỡng đã chọn, còn AP cho thấy thứ hạng vẫn kém đối chứng. Việc tách thời gian cũng thay đổi lượng dữ liệu mỗi tầng nhìn thấy, nên kết quả chưa cô lập được mức đóng góp riêng của rò rỉ nhãn. [So sánh AP và F1](../reports/final_comparisons.csv)
 
+Hiệu của E15 `holdout` rất sát 0. Khi huấn luyện lại từ đầu trên máy khác, hiệu vẫn là −0,006 nhưng KTC thành [−0,0119, +0,0002], nên chưa đủ chắc để kết luận E15 `holdout` kém đối chứng. Năm so sánh còn lại giữ nguyên kết luận. [Kết quả chạy lại](tasks/reproduce/README.md)
+
 ![Hiệu AP test và khoảng tin cậy của hai cách ghép embedding với Random Forest.](figures/hybrid_leakage.png)
 
 ## 7. Cú sụp ở bước 43
@@ -158,6 +160,8 @@ AP và F1 là trung bình ± độ lệch chuẩn qua seed. Các cột còn lạ
 | E17/in_sample | 0,607 ± 0,065 | 0,598 ± 0,082 | 0,802 | 0,478 | 0,826 | 0,487 | 0,995 |
 
 ### Cách chạy lại
+
+`colab/reproduce.ipynb` chạy toàn bộ từ dữ liệu gốc và so với số liệu trong báo cáo này. Lần chạy ngày 30/12/2026 trên một máy Colab mới cho mọi mô hình cây trùng khớp. AP test trung bình của GNN lệch tối đa 0,010, của mô hình kết hợp tối đa 0,022. Cả 28 hiệu AP có KTC không chứa 0 đều giữ dấu. [Kết quả chạy lại](tasks/reproduce/README.md)
 
 Theo [lệnh trong README](../README.md#cách-chạy-lại) để chuẩn bị dữ liệu, huấn luyện, chấm test và tạo `data/serving/` trước khi chạy Compose. Khi dùng Colab, lưu lại môi trường và mang mô hình cùng file dự đoán test của một lượt chạy về chung thư mục gốc. Quy trình gốc kiểm tra sai khác trên validation trước khi mở test. [Huấn luyện lại và chấm test](../colab/week5.sh) · [Đóng gói và đo API](../colab/week6.sh)
 

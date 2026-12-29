@@ -8,4 +8,4 @@
 - Các hiệu số và khoảng tin cậy của mô hình kết hợp, AP ở bước 42 và 43, số giao dịch bắt được trước và sau bước 43 được tính lại từ CSV và khớp.
 - Đã xem từng hình. Claude đổi mã thí nghiệm thành tên mô hình trên hình, bổ sung số vào hai phát hiện đầu của README và thêm phần đối chiếu với Weber et al.
 
-Chưa kiểm tra: chạy lại toàn bộ từ đầu trên một máy mới theo đúng README.
+Phần chạy lại toàn bộ từ đầu trên một máy mới được làm sau đó: [kết quả](../reproduce/README.md).
