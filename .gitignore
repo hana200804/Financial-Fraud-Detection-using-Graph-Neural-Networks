@@ -6,6 +6,7 @@ __pycache__/
 data/raw/
 data/processed/
 data/predictions/
+data/serving/
 /models/
 mlruns/
 mlartifacts/
