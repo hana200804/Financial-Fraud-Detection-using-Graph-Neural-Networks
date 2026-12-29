@@ -1,0 +1,9 @@
+# Inclusive time-step ranges.
+split:
+  train: [1, 29]
+  val: [30, 34]
+  test: [35, 49]
+
+seeds: [42, 123, 456, 789, 2025]
+max_fpr: 0.01
+top_k: 100
