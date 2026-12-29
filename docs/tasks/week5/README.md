@@ -69,7 +69,7 @@ bootstrap: {samples: 1000, seed: 42}
 
 ## Kết quả nghiệm thu (30/12/2026)
 
-Đạt cả 7 tiêu chí. Tập test được mở một lần trên Colab, sau khi `final.yaml` đã chốt ở commit `ffd833c`.
+Đạt cả 6 tiêu chí. Tập test được mở một lần trên Colab, sau khi `final.yaml` đã chốt ở commit `ffd833c`.
 
 - 40 baseline dạng cây (E03–E06 và bản phụ đuôi `T`, 5 seed) khi train lại cho AP trùng hoàn toàn với tuần 2.
 - Logistic Regression lệch tới 0,003 AP giữa các loại CPU, vì thuật toán tối ưu dừng trước khi hội tụ hẳn. Bước kiểm tra được nới riêng cho mô hình này **trước khi** mở test. Nó không được chọn và không nằm trong 13 phép so sánh.
