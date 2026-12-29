@@ -1,0 +1,15 @@
+# Best GNN on validation in week 3 (highest mean average precision among E09, E10, E12, E13).
+base: null
+
+# Each variant changes one thing relative to the base experiment.
+variants:
+  base: {}
+  no_edges: {edges: none}
+  random_edges: {edges: random}
+  degree_preserving: {edges: degree}
+  directed: {params: {undirected: false}}
+  layers_1: {params: {layers: 1}}
+  layers_3: {params: {layers: 3}}
+  layers_4: {params: {layers: 4}}
+  bce: {params: {loss: bce}}
+  focal: {params: {loss: focal}}

@@ -1,0 +1,17 @@
+# Random Forest on node features plus the embedding of a supervised GNN.
+# in_sample: GNN and forest both learn from steps 1-29, as in Weber et al. 2019.
+# holdout: one GNN learns from the early steps and the forest from the later ones, so the
+# forest never sees embeddings of nodes whose labels trained the GNN.
+gnn_steps: [1, 20]
+forest_steps: [21, 29]
+modes: [in_sample, holdout]
+
+experiments:
+  E15: {gnn: gcn, features: local}
+  E16: {gnn: graphsage, features: local}
+  E17: {gnn: gcn, features: all}
+
+# Forest on forest_steps without embeddings: the fair reference for holdout mode.
+controls:
+  E03H: {features: local}
+  E04H: {features: all}
