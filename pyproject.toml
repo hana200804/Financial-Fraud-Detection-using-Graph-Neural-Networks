@@ -14,12 +14,13 @@ dependencies = [
     "pandas>=2.2",
     "pyarrow",
     "pyyaml",
+    # Saved models are pickles, so training and serving need the same version.
     # Windows Smart App Control blocks the tree modules of 1.10.0.
-    "scikit-learn>=1.6,<1.10",
+    "scikit-learn==1.9.0",
     # PyG 2.8 still calls torch.jit.script, which newer torch removed.
     "torch>=2.6,<2.15",
     "torch-geometric>=2.6",
-    "xgboost>=3,<4",
+    "xgboost==3.5.0",
 ]
 
 [project.optional-dependencies]
