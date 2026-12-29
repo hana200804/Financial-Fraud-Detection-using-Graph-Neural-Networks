@@ -83,14 +83,14 @@ log_run(run_name: str, params: dict, metrics: dict[str, float], tags: dict[str, 
 
 Claude sẽ tự kiểm tra lại từng mục:
 
-- [ ] Toàn bộ `pytest` pass, gồm cả test của tuần 1.
-- [ ] Đủ 60 file mô hình (12 thí nghiệm × 5 seed) và 60 run mới trong MLflow.
-- [ ] Metric trong MLflow khớp `reports/baseline_val_runs.csv` tới 1e-9, vì cùng mô hình và cùng dữ liệu.
-- [ ] Chạy lại một thí nghiệm với cùng seed cho cùng kết quả.
-- [ ] Claude tự tính lại AP của E02 và E04 bằng script riêng và ra cùng số.
-- [ ] Mọi mô hình có AP cao hơn mức đoán ngẫu nhiên trên validation (0,168, bằng tỷ lệ illicit). Thấp hơn là có lỗi.
-- [ ] Không có số liệu dự đoán nào trên time step 35–49 ở bất kỳ đâu.
-- [ ] Notebook chạy hết từ đầu đến cuối, mỗi kết luận có con số đi kèm.
+- [x] Toàn bộ `pytest` pass, gồm cả test của tuần 1.
+- [x] Đủ 60 file mô hình (12 thí nghiệm × 5 seed) và 60 run mới trong MLflow.
+- [x] Metric trong MLflow khớp `reports/baseline_val_runs.csv` tới 1e-9, vì cùng mô hình và cùng dữ liệu.
+- [x] Chạy lại một thí nghiệm với cùng seed cho cùng kết quả.
+- [x] Claude tự tính lại AP của E02 và E04 bằng script riêng và ra cùng số.
+- [x] Mọi mô hình có AP cao hơn mức đoán ngẫu nhiên trên validation (0,168, bằng tỷ lệ illicit). Thấp hơn là có lỗi.
+- [x] Không có số liệu dự đoán nào trên time step 35–49 ở bất kỳ đâu.
+- [x] Notebook chạy hết từ đầu đến cuối, mỗi kết luận có con số đi kèm.
 
 ## Hạn chế phải ghi trong phần phân tích
 
@@ -99,3 +99,18 @@ Claude sẽ tự kiểm tra lại từng mục:
 3. Time step 32 chiếm 342 trong 591 illicit của validation, nên phải xem kèm kết quả từng time step.
 4. Độ lệch chuẩn giữa 5 seed chỉ đo độ ngẫu nhiên khi train, không phải khoảng tin cậy về dữ liệu. Logistic Regression gần như không phụ thuộc seed, nên độ lệch bằng hoặc sát 0 là bình thường.
 5. Features đã được bên phát hành chuẩn hóa trên cả 49 time step.
+
+## Kết quả nghiệm thu (29/12/2026)
+
+Cả 8 tiêu chí đạt. Toàn bộ lượt train chạy trên Google Colab.
+
+- 60 mô hình, 60 run MLflow hoàn tất, MLflow khớp CSV tới 1e-9. E04 chạy lại cho kết quả giống hệt.
+- Claude tính lại AP và F1 bằng script riêng cho E02, E03, E04, và AP cho E05, E06: khớp với CSV.
+- `evaluate.py --split test` bị từ chối đúng như thiết kế. Không có số liệu nào trên time step 35–49.
+
+Hai lỗi tìm thấy khi nghiệm thu, đã sửa:
+
+1. **Ngưỡng trùng đúng điểm của một giao dịch.** Mô hình chạy trên máy khác lệch cỡ 1e-8 và đổi dự đoán. Ngưỡng nay nằm giữa hai điểm liền kề.
+2. **Mô hình XGBoost lưu trên Colab không mở được trên Windows**, dù cùng phiên bản 3.5.0. Phần cây vẫn đúng, chỉ cấu hình đi kèm hỏng. Mô hình nay được lưu bằng định dạng UBJSON của XGBoost.
+
+Đợt train được nghiệm thu chạy trước khi sửa lỗi 2, nên các file XGBoost của đợt đó chỉ dùng được trên Linux. Tuần 5 train lại baseline và phải ra đúng số liệu đã commit.

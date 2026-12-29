@@ -4,7 +4,6 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
 import yaml
@@ -12,6 +11,7 @@ import yaml
 from finguard.data.preprocessing import load_processed
 from finguard.evaluation.metrics import compute_metrics
 from finguard.evaluation.temporal import COLUMNS as TEMPORAL_COLUMNS, metrics_by_step
+from finguard.models.baselines import load_model
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -50,7 +50,7 @@ def _load_and_score(
     device: str | None,
 ) -> tuple[dict[str, object], np.ndarray]:
     if suite == "baseline":
-        artifact = joblib.load(path)
+        artifact = load_model(path)
         columns = list(artifact["columns"])
         scores = _predict_positive_proba(artifact["model"], labelled_nodes[columns])
         extra: dict[str, object] = {}
