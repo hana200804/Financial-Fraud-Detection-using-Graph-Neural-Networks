@@ -1,9 +1,12 @@
+import json
+
 import joblib
 import numpy as np
 import pandas as pd
 import pytest
 import torch
 import yaml
+from xgboost import XGBClassifier
 
 from finguard.models.neural import NodeClassifier
 from scripts import benchmark_inference
@@ -26,6 +29,13 @@ class ThreadCheckingClassifier:
         assert self.n_jobs == 2
         assert len(features) == 3
         return np.tile([0.75, 0.25], (len(features), 1))
+
+
+def test_thread_limit_reaches_a_fitted_booster():
+    model = XGBClassifier(n_estimators=2, n_jobs=1).fit(np.eye(4), [0, 1, 0, 1])
+    benchmark_inference._set_threads(model, 2)
+    config = json.loads(model.get_booster().save_config())
+    assert config["learner"]["generic_param"]["nthread"] == "2"
 
 
 def test_benchmark_uses_largest_validation_snapshot_and_cost_formulas(tmp_path, monkeypatch):

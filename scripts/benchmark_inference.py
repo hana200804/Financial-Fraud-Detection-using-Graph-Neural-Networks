@@ -6,11 +6,12 @@ from collections.abc import Sequence
 from pathlib import Path
 from time import perf_counter
 
-import joblib
 import numpy as np
 import pandas as pd
 import yaml
 from threadpoolctl import threadpool_limits
+
+from finguard.models.baselines import load_model
 
 if __package__:
     from .evaluate import _predict_positive_proba
@@ -41,6 +42,9 @@ def _set_threads(model, threads: int) -> None:
     }
     if parallel:
         model.set_params(**parallel)
+    if hasattr(model, "get_booster"):
+        # A fitted booster keeps its own thread count.
+        model.get_booster().set_param({"nthread": threads})
 
 
 def _load_scorer(suite: str, path: Path, threads: int):
@@ -51,7 +55,7 @@ def _load_scorer(suite: str, path: Path, threads: int):
         artifact = torch.load(path, map_location="cpu", weights_only=True)
         return lambda nodes, edges: score(artifact, nodes, edges, device="cpu")
 
-    artifact = joblib.load(path)
+    artifact = load_model(path)
     model = artifact["model"]
     _set_threads(model, threads)
     if suite == "hybrid":
