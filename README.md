@@ -59,7 +59,7 @@ Phần train nặng chạy trên Google Colab: mở `colab/week<N>.ipynb` từ G
 - [x] Tuần 2: [baseline](notebooks/02_baseline_analysis.ipynb), cách đánh giá, MLflow
 - [x] Tuần 3: [MLP, GCN, GraphSAGE](notebooks/03_gnn_analysis.ipynb)
 - [x] Tuần 4: [GAT, mô hình kết hợp và ablation](notebooks/04_ablation_analysis.ipynb)
-- [ ] Tuần 5: đánh giá cuối trên tập test, drift, phân tích lỗi
+- [x] Tuần 5: [đánh giá cuối trên tập test, drift, phân tích lỗi](notebooks/05_final_analysis.ipynb)
 - [ ] Tuần 6: FastAPI, Docker, GitHub Actions
 - [ ] Tuần 7: Streamlit, phát lại giao dịch theo thời gian
 - [ ] Tuần 8: báo cáo, hoàn thiện
