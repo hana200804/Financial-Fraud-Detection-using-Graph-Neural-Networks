@@ -18,7 +18,7 @@ Tập test gồm các bước thời gian 35–49. AP (Average Precision) đo ch
 ## Ba phát hiện chính
 
 1. **GNN không thắng XGBoost về AP.** GNN tốt nhất trên test là GAT với 0,620. GraphSAGE, GNN tốt nhất trên validation, thấp hơn E05 0,241 AP (khoảng tin cậy 95% từ 0,211 đến 0,267). E05 dẫn đầu nhóm chính trên validation (0,988), nhưng không có AP test cao nhất. E06 ngang E05 theo so sánh cặp (khoảng tin cậy 95% của hiệu AP từ −0,002 đến +0,010). E05T có AP cao hơn, nhưng đã thuộc nhóm phụ vì bước thời gian khi dự đoán nằm ngoài khoảng huấn luyện. Giữ E05 theo lựa chọn đã khóa trước khi xem test. [Cấu hình đã khóa](configs/final.yaml) · [So sánh theo cặp](reports/final_comparisons.csv)
-2. **Tách dữ liệu huấn luyện giúp mô hình kết hợp mất ít AP hơn.** Huấn luyện GNN và Random Forest trên các bước riêng giảm rủi ro rò rỉ nhãn qua embedding. Cả hai cách ghép đều giảm AP test: 0,048 đến 0,243 khi học chung nhãn, 0,006 đến 0,038 khi tách bước, so với Random Forest dùng cùng các bước huấn luyện rừng và cùng bộ đặc trưng gốc. [So sánh theo cặp](reports/final_comparisons.csv)
+2. **Tách dữ liệu huấn luyện giúp mô hình kết hợp mất ít AP hơn.** Huấn luyện GNN và Random Forest trên các bước riêng giảm rủi ro rò rỉ nhãn qua embedding. Cả hai cách ghép đều giảm AP test: 0,048 đến 0,243 khi học chung nhãn, 0,006 đến 0,038 khi tách bước (mức 0,006 sát 0, chưa chắc chắn), so với Random Forest dùng cùng các bước huấn luyện rừng và cùng bộ đặc trưng gốc. [So sánh theo cặp](reports/final_comparisons.csv)
 3. **Mọi mô hình gần như mất tác dụng từ bước 43, và PSI không báo trước.** AP trung bình theo bước của E05 giảm từ 0,900 xuống 0,094. Trước đó E05 bắt được khoảng 756 trong 914 giao dịch illicit, từ bước 43 chỉ còn khoảng 5 trong 169. Phát hiện cú sụp khi vận hành cần phản hồi từ kết quả điều tra cảnh báo. [AP theo bước](reports/final_test_by_step.csv) · [Phân tích cuối](notebooks/05_final_analysis.ipynb)
 
 ## Hệ thống
@@ -38,7 +38,9 @@ flowchart LR
 
 ## Cách chạy lại
 
-Chạy các lệnh PowerShell sau từ thư mục gốc. Cần Python 3.12 trở lên và Docker Compose cho phần demo.
+Cách nhanh nhất là mở `colab/reproduce.ipynb` trên Google Colab có GPU T4 và chọn Run all. Notebook chạy từ dữ liệu gốc đến báo cáo trong khoảng 60 phút, rồi so với số liệu đã công bố. Lần chạy trên máy mới cho E05 trùng khớp hoàn toàn, còn GNN lệch tối đa 0,010 AP trung bình. [Kết quả chạy lại](docs/tasks/reproduce/README.md)
+
+Để chạy từng bước, dùng các lệnh PowerShell sau từ thư mục gốc. Cần Python 3.12 trở lên và Docker Compose cho phần demo.
 
 **1. Cài môi trường và chuẩn bị dữ liệu Elliptic.**
 
@@ -80,7 +82,7 @@ Có thể vẽ lại hình từ các CSV đã commit bằng `scripts/make_figure
 docker compose up --build
 ```
 
-Mở [dashboard](http://127.0.0.1:8501) hoặc [tài liệu API](http://127.0.0.1:8000/docs). Chạy `& $py -m pytest` để kiểm tra cục bộ. GitHub Actions chạy kiểm thử trên pull request.
+Mở [dashboard](http://127.0.0.1:8501) hoặc [tài liệu API](http://127.0.0.1:8000/docs). Chạy `& $py -m pytest` để kiểm tra cục bộ. GitHub Actions chạy kiểm thử trên pull request. Workflow `full-data` dựng Compose với dữ liệu Elliptic thật và đối chiếu API, dashboard với kết quả đã công bố.
 
 ## Cấu trúc thư mục
 
