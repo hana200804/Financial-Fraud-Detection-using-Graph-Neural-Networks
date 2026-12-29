@@ -1,5 +1,6 @@
 # Shared by every model so that MLP, GCN, GraphSAGE and GAT differ only in message passing.
-# hidden, layers, lr, max_epochs and pos_weight (0.7 / 0.3) follow the GCN in Weber et al. 2019.
+# hidden, layers, lr and pos_weight (0.7 / 0.3) follow the GCN in Weber et al. 2019.
+# Weber et al. train for 1000 epochs, but here GCN was still improving at that point in week 3.
 params:
   hidden: 100
   layers: 2
@@ -8,7 +9,7 @@ params:
   weight_decay: 0.0005
   loss: weighted_bce
   pos_weight: 2.3333
-  max_epochs: 1000
+  max_epochs: 3000
   eval_every: 5
   patience: 100
   undirected: true
