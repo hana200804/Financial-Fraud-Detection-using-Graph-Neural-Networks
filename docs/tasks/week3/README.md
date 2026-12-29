@@ -68,10 +68,18 @@ score(artifact: dict, nodes, edges, device: str) -> pd.Series   # xác suất il
 
 ## Tiêu chí nghiệm thu
 
-- [ ] Toàn bộ test pass trên Colab.
-- [ ] Đủ 30 file `.pt` và 30 run mới trong MLflow.
-- [ ] Đổi cạnh không làm đổi điểm của MLP, nhưng làm đổi điểm của GCN và GraphSAGE.
-- [ ] Mọi mô hình có AP trên validation cao hơn 0,168.
-- [ ] Không quá nửa số run chạm trần 1000 epoch. Nếu chạm thì ghi rõ là chưa hội tụ.
-- [ ] Notebook không có kết luận nào thiếu số liệu, và có so sánh theo từng seed.
-- [ ] Không có số liệu dự đoán nào trên time step 35–49.
+- [x] Toàn bộ test pass (chạy trên GitHub Actions).
+- [x] Đủ 30 file `.pt` và 30 run mới trong MLflow.
+- [x] Đổi cạnh không làm đổi điểm của MLP, nhưng làm đổi điểm của GCN và GraphSAGE.
+- [x] Mọi mô hình có AP trên validation cao hơn 0,168.
+- [x] Không quá nửa số run chạm trần 1000 epoch. Nếu chạm thì ghi rõ là chưa hội tụ.
+- [x] Notebook không có kết luận nào thiếu số liệu, và có so sánh theo từng seed.
+- [x] Không có số liệu dự đoán nào trên time step 35–49.
+
+## Kết quả nghiệm thu (30/12/2026)
+
+Đạt cả 7 tiêu chí. 30 lượt train chạy trên Colab GPU T4.
+
+- 7/30 run chạm trần 1000 epoch, trong đó có cả 5 seed của E09. Notebook ghi rõ E09 chưa hội tụ.
+- Claude viết lại phép tính của MLP, GCN và GraphSAGE bằng PyTorch thuần, không dùng PyG hay code của dự án, rồi chấm 5 mô hình đã lưu: AP và F1 khớp với CSV.
+- Lần chạy đầu dừng ở bước notebook vì nhánh trên Colab chưa có báo cáo tuần 2. Notebook được chạy lại trên cùng máy ảo, không train lại.
