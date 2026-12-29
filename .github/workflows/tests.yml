@@ -44,3 +44,11 @@ jobs:
           curl -sf localhost:8000/health
           curl -sf -X POST localhost:8000/predict -H 'Content-Type: application/json' -d '{"tx_ids": [10]}'
           test "$(docker exec api id -u)" != 0
+      - name: Start the API and the dashboard with Compose
+        run: |
+          docker rm -f api
+          mkdir -p data && cp -r sample/test_transaction_and_risk0/data/serving data/serving
+          docker compose up -d --build --wait --wait-timeout 180 || { docker compose logs; exit 1; }
+          curl -sf localhost:8501/_stcore/health
+          docker compose exec -T dashboard python -c "from client import FinGuardClient; print(FinGuardClient().health())"
+          test "$(docker compose exec -T dashboard id -u)" != 0
