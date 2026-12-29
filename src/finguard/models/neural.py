@@ -5,8 +5,9 @@ import pandas as pd
 import torch
 from sklearn.metrics import average_precision_score
 from torch import Tensor, nn
+from torch.nn import functional as F
 from torch_geometric.data import Data
-from torch_geometric.nn import GCNConv, SAGEConv
+from torch_geometric.nn import GATConv, GCNConv, SAGEConv
 from torch_geometric.utils import to_undirected
 
 from finguard.data.graph_builder import build_graph
@@ -14,20 +15,28 @@ from finguard.evaluation.threshold import best_f1_threshold
 
 
 class NodeClassifier(nn.Module):
-    def __init__(self, kind: str, in_features: int, hidden: int, layers: int, dropout: float):
+    def __init__(
+        self, kind: str, in_features: int, hidden: int, layers: int, dropout: float, heads: int = 1
+    ):
         super().__init__()
-        transforms = {"mlp": nn.Linear, "gcn": GCNConv, "graphsage": SAGEConv}
+        transforms = {"mlp": nn.Linear, "gcn": GCNConv, "graphsage": SAGEConv, "gat": GATConv}
         if kind not in transforms:
             raise ValueError(f"Unknown model kind: {kind}")
         if layers < 1:
             raise ValueError("layers must be at least 1")
 
         self.kind = kind
-        options = {"aggr": "mean"} if kind == "graphsage" else {}
-        transform = transforms[kind]
-        self.layers = nn.ModuleList(
-            transform(width, hidden, **options) for width in [in_features] + [hidden] * (layers - 1)
-        )
+        widths = [in_features] + [hidden] * (layers - 1)
+        if kind == "gat":
+            if heads < 1 or hidden % heads != 0:
+                raise ValueError("GAT hidden size must be divisible by a positive number of heads")
+            self.layers = nn.ModuleList(
+                GATConv(width, hidden // heads, heads=heads, concat=True) for width in widths
+            )
+        else:
+            options = {"aggr": "mean"} if kind == "graphsage" else {}
+            transform = transforms[kind]
+            self.layers = nn.ModuleList(transform(width, hidden, **options) for width in widths)
         self.dropout = nn.Dropout(dropout)
         self.head = nn.Linear(hidden, 1)
 
@@ -52,7 +61,31 @@ def _graph(nodes: pd.DataFrame, edges: pd.DataFrame, columns: list[str], undirec
 
 
 def _model(kind: str, columns: list[str], params: dict) -> NodeClassifier:
-    return NodeClassifier(kind, len(columns), params["hidden"], params["layers"], params["dropout"])
+    return NodeClassifier(
+        kind,
+        len(columns),
+        params["hidden"],
+        params["layers"],
+        params["dropout"],
+        heads=params.get("heads", 1),
+    )
+
+
+def _focal_loss(logits: Tensor, labels: Tensor) -> Tensor:
+    bce = F.binary_cross_entropy_with_logits(logits, labels, reduction="none")
+    # exp(-BCE) is p_t. expm1 preserves the small difference from 1 for easy samples.
+    return ((-torch.expm1(-bce)).square() * bce).mean()
+
+
+def _loss_function(params: dict, features: Tensor):
+    loss = params.get("loss", "weighted_bce")
+    if loss == "weighted_bce":
+        return nn.BCEWithLogitsLoss(pos_weight=features.new_tensor([params["pos_weight"]]))
+    if loss == "bce":
+        return nn.BCEWithLogitsLoss()
+    if loss == "focal":
+        return _focal_loss
+    raise ValueError(f"Unknown loss: {loss}")
 
 
 @torch.no_grad()
@@ -103,7 +136,7 @@ def train_neural(
     optimizer = torch.optim.Adam(
         model.parameters(), lr=params["lr"], weight_decay=params["weight_decay"]
     )
-    loss_fn = nn.BCEWithLogitsLoss(pos_weight=train.x.new_tensor([params["pos_weight"]]))
+    loss_fn = _loss_function(params, train.x)
     best_ap, best_epoch, best_state = float("-inf"), 0, None
     for epoch in range(1, max_epochs + 1):
         model.train()
@@ -139,12 +172,28 @@ def train_neural(
     }
 
 
-def score(artifact: dict, nodes: pd.DataFrame, edges: pd.DataFrame, device: str) -> pd.Series:
+def _inference(
+    artifact: dict, nodes: pd.DataFrame, edges: pd.DataFrame, device: str
+) -> tuple[NodeClassifier, Data]:
     columns, params = artifact["columns"], artifact["params"]
     graph = _graph(nodes, edges, columns, params["undirected"])
     mean, scale = artifact["scaler_mean"].cpu(), artifact["scaler_scale"].cpu()
     graph.x = (graph.x - mean) / scale
     model = _model(artifact["kind"], columns, params).to(device)
     model.load_state_dict(artifact["state_dict"])
-    probabilities = _probabilities(model, graph.to(device)).double().cpu().numpy()
+    return model, graph.to(device)
+
+
+def score(artifact: dict, nodes: pd.DataFrame, edges: pd.DataFrame, device: str) -> pd.Series:
+    model, graph = _inference(artifact, nodes, edges, device)
+    probabilities = _probabilities(model, graph).double().cpu().numpy()
     return pd.Series(probabilities, index=nodes.index, name="score")
+
+
+@torch.no_grad()
+def embed(artifact: dict, nodes: pd.DataFrame, edges: pd.DataFrame, device: str) -> pd.DataFrame:
+    model, graph = _inference(artifact, nodes, edges, device)
+    model.eval()
+    embedding = model.embed(graph.x, graph.edge_index).cpu().numpy()
+    names = [f"emb_{i}" for i in range(embedding.shape[1])]
+    return pd.DataFrame(embedding, index=nodes.index, columns=names)
