@@ -41,11 +41,17 @@ install_and_record_env() {
     echo "Wrote logs/environment.txt"
 }
 
+clean_old_reports() {
+    rm -f reports/*_val_*.csv reports/final_*.csv reports/inference_cost.csv
+    echo "Removed committed validation, final, and inference_cost CSVs (kept api_benchmark.csv)"
+}
+
 # 1. Environment
 run_step 01_install "1. Install .[dev] and record environment" logs/install.txt install_and_record_env
 
-# 2. Data
+# 2. Data and clean committed CSVs before training
 run_step 02_prepare_data "2. Prepare data" logs/prepare_data.txt python -u scripts/prepare_data.py
+run_step 02b_clean_reports "2b. Clean old report CSVs" logs/clean_reports.txt clean_old_reports
 
 # 3. Train & validate
 run_step 03a_train_baselines "3a. Train baselines" logs/train_baselines.txt python -u scripts/train_baselines.py
@@ -55,7 +61,7 @@ run_step 03d_evaluate_neural "3d. Evaluate neural models (val)" logs/evaluate_ne
 run_step 03e_train_hybrid "3e. Train hybrid models" logs/train_hybrid.txt python -u scripts/train_hybrid.py
 run_step 03f_run_ablation "3f. Run ablation" logs/run_ablation.txt python -u scripts/run_ablation.py
 
-# 4. Verify frozen selection and open test split
+# 4. Verify frozen selection, open test split, and benchmark inference
 echo "== 4. Verify configs/final.yaml matches git HEAD"
 verify_start=$SECONDS
 git diff --quiet HEAD -- configs/final.yaml || {
@@ -67,6 +73,7 @@ echo "== 4. Verify configs/final.yaml done in $((SECONDS - verify_start))s"
 
 run_step 04a_predict_test "4a. Predict test" logs/predict_test.txt python -u scripts/predict_test.py --unlock-test
 run_step 04b_analyze_final "4b. Analyze final" logs/analyze_final.txt python -u scripts/analyze_final.py --unlock-test
+run_step 04c_benchmark_inference "4c. Benchmark inference" logs/benchmark_inference.txt python -u scripts/benchmark_inference.py
 
 # 5. Figures and serving
 run_step 05a_make_figures "5a. Make figures" logs/make_figures.txt python -u scripts/make_figures.py
