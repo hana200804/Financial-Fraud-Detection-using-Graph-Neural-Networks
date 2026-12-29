@@ -347,11 +347,11 @@ def _render_drift_page(api: Any) -> None:
     c1.metric(f"AP trung bình (trước bước {drift_step})", _fmt_metric(summary["ap_before"]))
     c2.metric(f"AP trung bình (từ bước {drift_step})", _fmt_metric(summary["ap_from"]))
     c3.metric(
-        f"PSI đặc trưng tổng hợp (trước bước {drift_step})",
+        f"PSI feature tổng hợp (trước {drift_step})",
         _fmt_metric(summary["psi_agg_before"]),
     )
     c4.metric(
-        f"PSI đặc trưng tổng hợp (từ bước {drift_step})",
+        f"PSI feature tổng hợp (từ {drift_step})",
         _fmt_metric(summary["psi_agg_from"]),
     )
 
