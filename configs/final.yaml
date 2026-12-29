@@ -1,0 +1,5 @@
+# Frozen from validation results before the test split is opened. Do not edit afterwards.
+selected: null  # {experiment: E05, mode: null}, highest mean average precision on validation
+comparisons: []  # [{name: ..., a: E09, b: E07}], hybrid ids are written as E15/holdout
+drift_step: 43
+bootstrap: {samples: 1000, seed: 42}

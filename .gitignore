@@ -5,6 +5,7 @@ __pycache__/
 .ipynb_checkpoints/
 data/raw/
 data/processed/
+data/predictions/
 /models/
 mlruns/
 mlartifacts/
