@@ -28,7 +28,7 @@ Cần Python 3.12 trở lên.
 ```powershell
 python -m venv .venv
 # Có GPU NVIDIA thì cài bản CUDA trước; không có thì bỏ qua dòng này
-.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cu130
+.venv\Scripts\python.exe -m pip install "torch<2.15" --index-url https://download.pytorch.org/whl/cu130
 .venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
