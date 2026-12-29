@@ -1,5 +1,24 @@
 # Frozen from validation results before the test split is opened. Do not edit afterwards.
 selected: null  # {experiment: E05, mode: null}, highest mean average precision on validation
-comparisons: []  # [{name: ..., a: E09, b: E07}], hybrid ids are written as E15/holdout
+
+# Fixed on 2026-12-30, before the week 4 results. Hybrid ids are written as E15/holdout.
+comparisons:
+  # RQ1: does message passing beat the same features without edges?
+  - {name: GCN so với MLP (local), a: E09, b: E07}
+  - {name: GraphSAGE so với MLP (local), a: E10, b: E07}
+  - {name: GAT so với MLP (local), a: E11, b: E07}
+  - {name: GraphSAGE so với MLP (all), a: E13, b: E08}
+  # RQ2: published aggregated features
+  - {name: Random Forest all so với local, a: E04, b: E03}
+  - {name: XGBoost all so với local, a: E06, b: E05}
+  # RQ2: GNN embeddings added to a forest trained on the same steps
+  - {name: RF + GCN so với RF (local), a: E15/in_sample, b: E03}
+  - {name: RF + GraphSAGE so với RF (local), a: E16/in_sample, b: E03}
+  - {name: RF + GCN so với RF (all), a: E17/in_sample, b: E04}
+  - {name: "RF + GCN so với RF (local, holdout)", a: E15/holdout, b: E03H/holdout}
+  - {name: "RF + GraphSAGE so với RF (local, holdout)", a: E16/holdout, b: E03H/holdout}
+  - {name: "RF + GCN so với RF (all, holdout)", a: E17/holdout, b: E04H/holdout}
+  # Strongest GNN against the strongest tabular model of weeks 2 and 3
+  - {name: GraphSAGE so với XGBoost (local), a: E10, b: E05}
 drift_step: 43
 bootstrap: {samples: 1000, seed: 42}
