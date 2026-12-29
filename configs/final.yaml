@@ -1,5 +1,7 @@
 # Frozen from validation results before the test split is opened. Do not edit afterwards.
-selected: null  # {experiment: E05, mode: null}, highest mean average precision on validation
+# E05T (time_step added as a feature) scored higher on validation, 0.991 against 0.988. The T runs
+# have been supplementary since week 2: at prediction time time_step is always outside the training range.
+selected: {experiment: E05, mode: null}  # highest mean average precision on validation among the main experiments
 
 # Fixed on 2026-12-30, before the week 4 results. Hybrid ids are written as E15/holdout.
 comparisons:
