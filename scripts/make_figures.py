@@ -13,6 +13,19 @@ from matplotlib.ticker import MaxNLocator
 ROOT = Path(__file__).resolve().parents[1]
 BLUE, ORANGE, GREEN = "#2a78d6", "#eb6834", "#1baf7a"
 INK, GRAY = "#1e293b", "#68758a"
+NAMES = {
+    "E01": "Logistic Regression (local)", "E02": "Logistic Regression (all)",
+    "E03": "Random Forest (local)", "E04": "Random Forest (all)",
+    "E05": "XGBoost (local), được chọn", "E06": "XGBoost (all)",
+    "E07": "MLP (local)", "E08": "MLP (all)",
+    "E09": "GCN (local)", "E12": "GCN (all)",
+    "E10": "GraphSAGE (local)", "E13": "GraphSAGE (all)",
+    "E11": "GAT (local)", "E14": "GAT (all)",
+    "E15/in_sample": "RF + GCN (local), học chung nhãn", "E15/holdout": "RF + GCN (local), tách bước",
+    "E16/in_sample": "RF + GraphSAGE (local), học chung nhãn",
+    "E16/holdout": "RF + GraphSAGE (local), tách bước",
+    "E17/in_sample": "RF + GCN (all), học chung nhãn", "E17/holdout": "RF + GCN (all), tách bước",
+}
 SOURCES = (
     "baseline_val_summary",
     "neural_val_summary",
@@ -55,7 +68,7 @@ def plot_test_ap(validation, test, output):
     ax.hlines(ranks, test_ap, val_ap, color="#b4bfcc", linewidth=1.4)
     ax.scatter(val_ap, ranks, color=BLUE, marker="o", label="Validation", zorder=3)
     ax.scatter(test_ap, ranks, color=ORANGE, marker="D", label="Test", zorder=3)
-    ax.set(yticks=ranks, yticklabels=points["run"], xlabel="Average Precision (AP)", xlim=(0, 1.02))
+    ax.set(yticks=ranks, yticklabels=points["run"].map(NAMES), xlabel="Average Precision (AP)", xlim=(0, 1.02))
     ax.invert_yaxis()
     ax.set_title("AP trên validation và test", loc="left", pad=38)
     ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=2, frameon=False)
@@ -75,14 +88,14 @@ def plot_drift(by_step, output):
     for run, color, marker, line in zip(
         runs, [BLUE, GREEN, ORANGE, INK], ["o", "^", "s", "D"], ["-", "--", "-.", ":"]
     ):
-        ax.plot(steps, ap[run], color=color, marker=marker, linestyle=line, label=run, markersize=4)
+        ax.plot(steps, ap[run], color=color, marker=marker, linestyle=line, label=NAMES[run], markersize=4)
     counts.bar(steps, illicit, color=BLUE, width=0.67, alpha=0.72)
     for panel in (ax, counts):
         style_axis(panel, "y")
         panel.axvline(43, color=GRAY, linestyle="--", linewidth=1.2, zorder=0)
     ax.set(ylabel="AP trung bình theo seed", ylim=(0, 1.05), xlim=(34.5, 49.5))
     ax.set_title("AP giảm mạnh từ bước 43", loc="left", pad=38)
-    ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=4, frameon=False)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=4, frameon=False, fontsize=9)
     counts.set(xlabel="Bước thời gian", ylabel="Số giao dịch\nbất hợp pháp", xticks=steps)
     counts.yaxis.set_major_locator(MaxNLocator(nbins=3, integer=True))
     for label in counts.get_xticklabels():
@@ -100,17 +113,17 @@ def plot_hybrid_leakage(comparisons, output):
     fig, ax = plt.subplots(figsize=(9, 3.6), layout="constrained")
     style_axis(ax, "x")
     ax.axvline(0, color=GRAY, linestyle="--", linewidth=1.2, zorder=0)
-    for mode, controls, offset, color, marker in (
-        ("in_sample", ["E03", "E03", "E04"], -0.15, ORANGE, "s"),
-        ("holdout", ["E03H/holdout", "E03H/holdout", "E04H/holdout"], 0.15, GREEN, "o"),
+    for mode, label, controls, offset, color, marker in (
+        ("in_sample", "GNN và rừng học chung nhãn", ["E03", "E03", "E04"], -0.15, ORANGE, "s"),
+        ("holdout", "Tách bước thời gian", ["E03H/holdout", "E03H/holdout", "E04H/holdout"], 0.15, GREEN, "o"),
     ):
         points = ap.loc[list(zip([f"{run}/{mode}" for run in runs], controls))]
         positions = ranks + offset
         ax.hlines(positions, points["low"], points["high"], color=color, linewidth=2)
-        ax.scatter(points["difference"], positions, color=color, marker=marker, label=mode, zorder=3)
+        ax.scatter(points["difference"], positions, color=color, marker=marker, label=label, zorder=3)
     ax.set(
         yticks=ranks,
-        yticklabels=["E15 · RF + GCN (local)", "E16 · RF + GraphSAGE (local)", "E17 · RF + GCN (all)"],
+        yticklabels=["RF + GCN (local)", "RF + GraphSAGE (local)", "RF + GCN (all)"],
         xlabel="AP mô hình kết hợp − AP đối chứng (khoảng tin cậy 95%)",
         ylim=(len(runs) - 0.5, -0.5),
     )

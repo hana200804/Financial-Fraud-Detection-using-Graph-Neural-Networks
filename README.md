@@ -17,9 +17,9 @@ Tập test gồm các bước thời gian 35–49. AP (Average Precision) đo ch
 
 ## Ba phát hiện chính
 
-1. **GNN không thắng XGBoost về AP.** E05 dẫn đầu nhóm chính trên validation (0,988), nhưng không có AP test cao nhất. E06 ngang E05 theo so sánh cặp (khoảng tin cậy 95% của hiệu AP từ −0,002 đến +0,010). E05T có AP cao hơn, nhưng đã thuộc nhóm phụ vì bước thời gian khi dự đoán nằm ngoài khoảng huấn luyện. Giữ E05 theo lựa chọn đã khóa trước khi xem test. [Cấu hình đã khóa](configs/final.yaml) · [So sánh theo cặp](reports/final_comparisons.csv)
-2. **Tách dữ liệu huấn luyện giúp mô hình kết hợp mất ít AP hơn.** Huấn luyện GNN và Random Forest trên các bước riêng giảm rủi ro rò rỉ nhãn qua embedding. Cả hai cách ghép đều giảm AP test so với Random Forest dùng cùng các bước huấn luyện rừng và cùng bộ đặc trưng gốc. [So sánh theo cặp](reports/final_comparisons.csv)
-3. **Mọi mô hình gần như mất tác dụng từ bước 43, và PSI không báo trước.** AP trung bình theo bước của E05 giảm từ 0,900 xuống 0,094. Phát hiện cú sụp khi vận hành cần phản hồi từ kết quả điều tra cảnh báo. [AP theo bước](reports/final_test_by_step.csv) · [Phân tích cuối](notebooks/05_final_analysis.ipynb)
+1. **GNN không thắng XGBoost về AP.** GNN tốt nhất trên test là GAT với 0,620. GraphSAGE, GNN tốt nhất trên validation, thấp hơn E05 0,241 AP (khoảng tin cậy 95% từ 0,211 đến 0,267). E05 dẫn đầu nhóm chính trên validation (0,988), nhưng không có AP test cao nhất. E06 ngang E05 theo so sánh cặp (khoảng tin cậy 95% của hiệu AP từ −0,002 đến +0,010). E05T có AP cao hơn, nhưng đã thuộc nhóm phụ vì bước thời gian khi dự đoán nằm ngoài khoảng huấn luyện. Giữ E05 theo lựa chọn đã khóa trước khi xem test. [Cấu hình đã khóa](configs/final.yaml) · [So sánh theo cặp](reports/final_comparisons.csv)
+2. **Tách dữ liệu huấn luyện giúp mô hình kết hợp mất ít AP hơn.** Huấn luyện GNN và Random Forest trên các bước riêng giảm rủi ro rò rỉ nhãn qua embedding. Cả hai cách ghép đều giảm AP test: 0,048 đến 0,243 khi học chung nhãn, 0,006 đến 0,038 khi tách bước, so với Random Forest dùng cùng các bước huấn luyện rừng và cùng bộ đặc trưng gốc. [So sánh theo cặp](reports/final_comparisons.csv)
+3. **Mọi mô hình gần như mất tác dụng từ bước 43, và PSI không báo trước.** AP trung bình theo bước của E05 giảm từ 0,900 xuống 0,094. Trước đó E05 bắt được khoảng 756 trong 914 giao dịch illicit, từ bước 43 chỉ còn khoảng 5 trong 169. Phát hiện cú sụp khi vận hành cần phản hồi từ kết quả điều tra cảnh báo. [AP theo bước](reports/final_test_by_step.csv) · [Phân tích cuối](notebooks/05_final_analysis.ipynb)
 
 ## Hệ thống
 
@@ -33,6 +33,8 @@ flowchart LR
 ```
 
 ![AP của XGBoost, MLP, GraphSAGE và mô hình kết hợp giảm tại bước 43. Số giao dịch illicit nằm ở ô dưới.](docs/figures/drift.png)
+
+![Dashboard: trang Phát lại ở bước 35 và trang Drift với cảnh báo PSI không báo trước cú sụp.](docs/figures/dashboard.png)
 
 ## Cách chạy lại
 

@@ -63,6 +63,8 @@ Trên validation, ablation cho AP 0,956 với cạnh thật, 0,948 khi bỏ cạ
 
 **E05 không có AP test cao nhất.** E06 đạt 0,773 và E05 đạt 0,769. E05T đạt 0,780, cao hơn E05 ở cả 5 seed. Bản T là thí nghiệm phụ do đặc trưng thời gian phải ngoại suy. E05 được giữ vì đạt AP validation cao nhất trong nhóm chính theo quy tắc đã khóa. Đổi lựa chọn sau khi nhìn test sẽ dùng chính test để chọn mô hình. Mô hình kết hợp E17/holdout có F1 test cao nhất, 0,746, nhưng AP là 0,747. [Cấu hình khóa](../configs/final.yaml) · [Kết quả test](../reports/final_test_summary.csv) · [Test từng seed](../reports/final_test_runs.csv)
 
+**Đối chiếu với bài báo gốc.** Weber et al. (2019) báo F1 test 0,788 cho Random Forest với đủ đặc trưng, còn E04 ở đây đạt 0,540 ± 0,115. Hai kết quả không cùng điều kiện: bài báo huấn luyện tới bước 34, dự án này chỉ tới bước 29 và lấy ngưỡng từ bước 30–34. AP của E04 ổn định ở 0,765 ± 0,001 trong khi F1 dao động mạnh giữa các seed, nên phần lớn dao động đến từ ngưỡng không còn hợp trên test. [Bài báo](https://arxiv.org/abs/1908.02591) · [Notebook 05](../notebooks/05_final_analysis.ipynb)
+
 ### RQ3. Điều gì xảy ra từ bước 43?
 
 **Mọi mô hình gần như mất tác dụng từ bước 43.** AP trung bình đều theo bước của E05 giảm từ 0,900 xuống 0,094. So sánh AP gộp của E10 với E05 cho hiệu −0,148 trước 43 (KTC 95% [−0,172, −0,125]) và +0,001 từ 43 (KTC [−0,007, +0,005]). Sự thu hẹp khoảng cách xảy ra trong giai đoạn cả hai xếp hạng kém. Hai KTC này so mô hình trong từng giai đoạn. CSV không cung cấp KTC cho chính mức giảm AP qua mốc 43. [AP từng bước](../reports/final_test_by_step.csv) · [So sánh theo giai đoạn](../reports/final_comparisons.csv)
@@ -180,4 +182,4 @@ python -m pytest tests/test_make_figures.py
 | Chi phí snapshot, độ trễ API, số đo nghiệm thu | [Chi phí suy luận](../reports/inference_cost.csv), [benchmark API](../reports/api_benchmark.csv), [nghiệm thu](tasks/week6/README.md) và [notebook 05](../notebooks/05_final_analysis.ipynb). |
 | Python, phần cài GPU và cổng Compose trong README | [Cấu hình đóng gói Python](../pyproject.toml), [Dockerfile](../Dockerfile) và [cấu hình Compose](../compose.yaml). |
 
-Các giá trị hiển thị được làm tròn đến chữ số gần nhất từ nguồn. Các skill dùng cho báo cáo và biểu đồ là `engineering-documentation` và `data-data-visualization`.
+Các giá trị hiển thị được làm tròn đến chữ số gần nhất từ nguồn.
