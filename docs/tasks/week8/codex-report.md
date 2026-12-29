@@ -62,7 +62,7 @@ Thứ tự: một câu giới thiệu; bảng kết quả test của 6 mô hình
 - Mọi mô hình gần như mất tác dụng từ bước 43, và PSI không báo trước.
 - Hệ thống chỉ chấm được giao dịch có sẵn trong bộ dữ liệu, vì feature ẩn danh.
 - Bước kiểm tra tái lập được nới riêng cho Logistic Regression trước khi mở test.
-- Code do AI viết dưới sự điều phối và kiểm tra theo quy trình pull request: chỉ ghi một câu trung tính, dẫn tới `docs/tasks/`. Không phóng đại vai trò của ai.
+- Không viết gì về việc ai hay công cụ nào viết code. Chủ dự án sẽ tự quyết định và tự viết phần này.
 
 Không viết: "vượt trội", "tối ưu", "tiên tiến", hay so sánh ngang hàng với Weber et al. khi điều kiện train khác nhau.
 
