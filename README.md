@@ -47,7 +47,7 @@ Trên IBM AML, chỉ cần thêm 16 đặc trưng tính từ mạng lưới, nh�
 
 ### Mô hình có thể hỏng đột ngột mà không có báo trước
 
-Trên Elliptic, XGBoost bắt được khoảng 756 trong 914 giao dịch bất hợp pháp trước bước thời gian 43, nhưng từ bước đó chỉ còn khoảng 5 trong 169. Theo [Weber et al.](https://arxiv.org/abs/1908.02591), đó là lúc một chợ đen đóng cửa. PSI, chỉ số hay dùng để phát hiện dữ liệu thay đổi, vẫn là 1,26 ở cả bước 42 và 43. Vì vậy khi vận hành thật, cần đối chiếu cảnh báo với kết quả điều tra.
+Trên Elliptic, XGBoost bắt được khoảng 756 trong 914 giao dịch bất hợp pháp trước bước thời gian 43, nhưng từ bước đó chỉ còn khoảng 5 trong 169. Theo [Weber et al.](https://arxiv.org/abs/1908.02591), đó là lúc một chợ đen đóng cửa. PSI, chỉ số hay dùng để phát hiện dữ liệu thay đổi, cũng không báo trước: tính trên các đặc trưng mà mô hình dùng, nó chỉ là 0,15 ở bước 43, thấp hơn cả mức 0,24 ở bước 41 khi mô hình vẫn tốt. Vì vậy khi vận hành thật, cần đối chiếu cảnh báo với kết quả điều tra.
 
 ![AP của bốn mô hình trên Elliptic theo thời gian, cùng rơi xuống gần 0 tại bước 43.](docs/figures/drift.png)
 
