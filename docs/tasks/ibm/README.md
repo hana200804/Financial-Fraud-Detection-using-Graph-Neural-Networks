@@ -117,7 +117,7 @@ Sắp theo `timestamp` rồi `tx_id`, chỉ gồm ngày 1–10, index 0..n−1.
 | 4. Như câu 3, bỏ `payment_format` (I05N − I02N) | −0,109 | [−0,133, −0,085] |
 
 - **Đồ thị rất có ích trên bộ này, cho cả XGBoost lẫn mạng nơ-ron.** GNN vẫn thấp hơn XGBoost có đặc trưng đồ thị. Bỏ `payment_format` làm mọi mô hình giảm nhưng không đổi câu trả lời nào.
-- **371 trong 956 giao dịch rửa tiền của test (39%) không thuộc kiểu nào trong file mô tả, và không mô hình nào bắt được quá 3% nhóm này.** Ở tám kiểu có cấu trúc, I02 bắt được từ 48% (`RANDOM`) đến 91% (`FAN-OUT`).
+- **371 trong 956 giao dịch rửa tiền của test (39%) không thuộc kiểu nào trong file mô tả, và mô hình khá nhất cũng chỉ bắt được khoảng 3% nhóm này (I03, 3,02%).** Ở tám kiểu có cấu trúc, I02 bắt được từ 48% (`RANDOM`) đến 91% (`FAN-OUT`).
 - 20 lượt mạng nơ-ron dừng sớm ở epoch 175 đến 335, không lượt nào chạm trần 500.
 
 Claude kiểm tra độc lập bằng code riêng, không dùng code của dự án:
