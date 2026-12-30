@@ -29,6 +29,7 @@ from charts import (
 )
 from client import (
     DEFAULT_API_URL,
+    ApiError,
     ApiHttpError,
     ApiUnavailableError,
     FinGuardClient,
@@ -115,7 +116,6 @@ def _render_api_unavailable(api_url: str, reason: str) -> None:
 def _render_replay_page(api: Any) -> None:
     st.header("Phát lại giao dịch theo thời gian")
 
-    st.session_state.setdefault("time_step", MIN_STEP)
     st.session_state.setdefault("playing", False)
     st.session_state.setdefault("advance_step", False)
     st.session_state.setdefault("reset_step", False)
@@ -347,22 +347,24 @@ def _render_drift_page(api: Any) -> None:
     c1.metric(f"AP trung bình (trước bước {drift_step})", _fmt_metric(summary["ap_before"]))
     c2.metric(f"AP trung bình (từ bước {drift_step})", _fmt_metric(summary["ap_from"]))
     c3.metric(
-        f"PSI feature tổng hợp (trước {drift_step})",
-        _fmt_metric(summary["psi_agg_before"]),
+        f"PSI đặc trưng cục bộ (trước {drift_step})",
+        _fmt_metric(summary["psi_local_before"]),
+        help="PSI trung bình của nhóm đặc trưng cục bộ mà mô hình đang dùng.",
     )
     c4.metric(
-        f"PSI feature tổng hợp (từ {drift_step})",
-        _fmt_metric(summary["psi_agg_from"]),
+        f"PSI đặc trưng cục bộ (từ {drift_step})",
+        _fmt_metric(summary["psi_local_from"]),
+        help="PSI trung bình của nhóm đặc trưng cục bộ mà mô hình đang dùng.",
     )
 
     if summary["psi_insufficient"]:
         st.warning(
             f"Từ bước {drift_step} trở đi, AP trung bình giảm hơn một nửa "
             f"({_fmt_metric(summary['ap_before'])} xuống {_fmt_metric(summary['ap_from'])}) "
-            f"trong khi PSI đặc trưng tổng hợp thay đổi dưới 10% "
-            f"({_fmt_metric(summary['psi_agg_before'])} so với {_fmt_metric(summary['psi_agg_from'])}). "
+            f"trong khi PSI đặc trưng cục bộ (nhóm mà mô hình đang dùng) thay đổi dưới 10% "
+            f"({_fmt_metric(summary['psi_local_before'])} so với {_fmt_metric(summary['psi_local_from'])}). "
             "Theo dõi phân phối đầu vào là chưa đủ: cần đối chiếu cảnh báo với kết quả điều tra "
-            "và train lại mô hình khi có nhãn mới."
+            "và đánh giá lại mô hình khi có nhãn mới."
         )
 
     st.plotly_chart(build_drift_metrics_figure(drift_data), width="stretch")
@@ -375,6 +377,9 @@ def main() -> None:
         page_title="FinGuard — Giám sát chống rửa tiền",
         layout="wide",
     )
+
+    # Streamlit drops the state of widgets that are not rendered, so keep the step across pages.
+    st.session_state["time_step"] = st.session_state.get("time_step", MIN_STEP)
 
     api = _get_client()
     api_url = getattr(
@@ -390,6 +395,12 @@ def main() -> None:
         return
     except ApiHttpError as exc:
         st.error(f"API trả về lỗi HTTP {exc.status_code}: {exc.detail}")
+        return
+    except ApiError as exc:
+        st.error(
+            f"Phản hồi từ FinGuard API tại `{api_url}` không đúng định dạng: {exc} "
+            "Vui lòng kiểm tra cổng đang dùng hoặc biến môi trường `FINGUARD_API_URL`."
+        )
         return
 
     st.sidebar.title("FinGuard AML")
@@ -416,6 +427,11 @@ def main() -> None:
         _render_api_unavailable(api_url, str(exc))
     except ApiHttpError as exc:
         st.warning(f"API trả về lỗi HTTP {exc.status_code}: {exc.detail}")
+    except ApiError as exc:
+        st.error(
+            f"Phản hồi từ FinGuard API tại `{api_url}` không đúng định dạng: {exc} "
+            "Vui lòng kiểm tra cổng đang dùng hoặc biến môi trường `FINGUARD_API_URL`."
+        )
 
 
 if __name__ == "__main__":

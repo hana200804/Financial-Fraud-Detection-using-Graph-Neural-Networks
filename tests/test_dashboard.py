@@ -24,8 +24,10 @@ def _make_drift_payload(
     *,
     ap_before: float = 0.88,
     ap_from: float = 0.25,
-    psi_before: float = 0.50,
-    psi_from: float = 0.52,
+    psi_local_before: float = 0.18,
+    psi_local_from: float = 0.17,
+    psi_agg_before: float = 0.50,
+    psi_agg_from: float = 0.52,
     drift_step: int = 43,
 ) -> dict[str, Any]:
     return {
@@ -37,8 +39,8 @@ def _make_drift_payload(
                 "illicit": 80,
                 "average_precision": ap_before,
                 "f1": 0.82,
-                "psi_local": 0.08,
-                "psi_aggregated": psi_before,
+                "psi_local": psi_local_before,
+                "psi_aggregated": psi_agg_before,
             },
             {
                 "time_step": 42,
@@ -46,8 +48,8 @@ def _make_drift_payload(
                 "illicit": 50,
                 "average_precision": ap_before,
                 "f1": 0.78,
-                "psi_local": 0.09,
-                "psi_aggregated": psi_before,
+                "psi_local": psi_local_before,
+                "psi_aggregated": psi_agg_before,
             },
             {
                 "time_step": 43,
@@ -55,8 +57,8 @@ def _make_drift_payload(
                 "illicit": 15,
                 "average_precision": ap_from,
                 "f1": 0.20,
-                "psi_local": 0.11,
-                "psi_aggregated": psi_from,
+                "psi_local": psi_local_from,
+                "psi_aggregated": psi_agg_from,
             },
             {
                 "time_step": 44,
@@ -64,8 +66,8 @@ def _make_drift_payload(
                 "illicit": 0,
                 "average_precision": None,
                 "f1": None,
-                "psi_local": 0.10,
-                "psi_aggregated": psi_from,
+                "psi_local": psi_local_from,
+                "psi_aggregated": psi_agg_from,
             },
         ],
     }
@@ -585,17 +587,38 @@ def test_charts_preserve_null_values_as_gaps_not_zero() -> None:
 
 def test_summarize_drift_psi_conclusion_condition() -> None:
     silent = charts.summarize_drift(
-        _make_drift_payload(ap_before=0.88, ap_from=0.25, psi_before=0.50, psi_from=0.52)
+        _make_drift_payload(
+            ap_before=0.88,
+            ap_from=0.25,
+            psi_local_before=0.18,
+            psi_local_from=0.17,
+            psi_agg_before=0.50,
+            psi_agg_from=0.80,
+        )
     )
     assert silent["psi_insufficient"] is True
+    assert silent["psi_local_before"] == pytest.approx(0.18)
+    assert silent["psi_local_from"] == pytest.approx(0.17)
 
     psi_jumped = charts.summarize_drift(
-        _make_drift_payload(ap_before=0.88, ap_from=0.25, psi_before=0.50, psi_from=0.70)
+        _make_drift_payload(
+            ap_before=0.88,
+            ap_from=0.25,
+            psi_local_before=0.18,
+            psi_local_from=0.35,
+            psi_agg_before=0.50,
+            psi_agg_from=0.50,
+        )
     )
     assert psi_jumped["psi_insufficient"] is False
 
     ap_stable = charts.summarize_drift(
-        _make_drift_payload(ap_before=0.88, ap_from=0.70, psi_before=0.50, psi_from=0.52)
+        _make_drift_payload(
+            ap_before=0.88,
+            ap_from=0.70,
+            psi_local_before=0.18,
+            psi_local_from=0.17,
+        )
     )
     assert ap_stable["psi_insufficient"] is False
 
@@ -675,27 +698,71 @@ def test_app_replay_metrics_format_and_drift_warning_threshold() -> None:
     assert fake.drift_calls == 1
 
 
+def test_app_preserves_time_step_across_page_switches() -> None:
+    at = AppTest.from_file(str(APP_PATH), default_timeout=15)
+    at.session_state["api_client"] = FakeFinGuardClient()
+    at.run()
+    assert not at.exception
+
+    at.slider(key="time_step").set_value(42).run()
+    assert not at.exception
+    assert at.slider(key="time_step").value == 42
+
+    at.sidebar.radio(key="page").set_value("Đánh giá").run()
+    assert not at.exception
+
+    at.sidebar.radio(key="page").set_value("Drift").run()
+    assert not at.exception
+
+    at.sidebar.radio(key="page").set_value("Phát lại").run()
+    assert not at.exception
+    assert at.slider(key="time_step").value == 42
+
+
 def test_app_drift_psi_conclusion_only_when_condition_holds() -> None:
-    # Condition holds: AP drops > 50% (0.88 -> 0.25) while aggregated PSI changes < 10%.
+    # Condition holds: AP drops > 50% (0.88 -> 0.25) while local PSI changes < 10%
+    # (0.18 -> 0.17), even if aggregated PSI jumps sharply (0.50 -> 0.80).
     at_yes = AppTest.from_file(str(APP_PATH), default_timeout=15)
     at_yes.session_state["api_client"] = FakeFinGuardClient(
         drift_payload=_make_drift_payload(
-            ap_before=0.88, ap_from=0.25, psi_before=0.50, psi_from=0.52
+            ap_before=0.88,
+            ap_from=0.25,
+            psi_local_before=0.18,
+            psi_local_from=0.17,
+            psi_agg_before=0.50,
+            psi_agg_from=0.80,
         )
     )
     at_yes.run()
     at_yes.sidebar.radio(key="page").set_value("Drift").run()
     assert not at_yes.exception
-    assert any(
-        "theo dõi phân phối đầu vào là chưa đủ" in w.value.lower()
-        for w in at_yes.warning
-    )
 
-    # Condition does not hold: aggregated PSI jumped by 40% (0.50 -> 0.70).
+    drift_metrics = {m.label: m.value for m in at_yes.metric}
+    local_psi_metrics = [
+        (label, value)
+        for label, value in drift_metrics.items()
+        if "psi" in label.lower() and "cục bộ" in label.lower()
+    ]
+    assert len(local_psi_metrics) == 2
+    assert {value for _, value in local_psi_metrics} == {"0.180", "0.170"}
+
+    warnings_text = "\n".join(w.value for w in at_yes.warning)
+    assert "theo dõi phân phối đầu vào là chưa đủ" in warnings_text.lower()
+    assert "cục bộ" in warnings_text.lower()
+    assert "đánh giá lại mô hình" in warnings_text.lower()
+    assert "train lại" not in warnings_text.lower()
+
+    # Condition does not hold: aggregated PSI is unchanged (0.50 -> 0.50) while local PSI
+    # jumps sharply (0.18 -> 0.35). Must fail if implementation uses psi_aggregated.
     at_no = AppTest.from_file(str(APP_PATH), default_timeout=15)
     at_no.session_state["api_client"] = FakeFinGuardClient(
         drift_payload=_make_drift_payload(
-            ap_before=0.88, ap_from=0.25, psi_before=0.50, psi_from=0.70
+            ap_before=0.88,
+            ap_from=0.25,
+            psi_local_before=0.18,
+            psi_local_from=0.35,
+            psi_agg_before=0.50,
+            psi_agg_from=0.50,
         )
     )
     at_no.run()
@@ -705,3 +772,47 @@ def test_app_drift_psi_conclusion_only_when_condition_holds() -> None:
         "theo dõi phân phối đầu vào là chưa đủ" in w.value.lower()
         for w in at_no.warning
     )
+
+
+def test_app_handles_non_json_html_response_at_health_and_inner_page() -> None:
+    def html_on_health(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            text="<html><body>Another service on port 8000</body></html>",
+            headers={"content-type": "text/html"},
+        )
+
+    with client.FinGuardClient(
+        base_url="http://wrong-service:8000",
+        transport=httpx.MockTransport(html_on_health),
+    ) as bad_health_api:
+        at_health = AppTest.from_file(str(APP_PATH), default_timeout=15)
+        at_health.session_state["api_client"] = bad_health_api
+        at_health.run()
+
+    assert not at_health.exception
+    assert len(at_health.error) == 1
+    assert "http://wrong-service:8000" in at_health.error[0].value
+    assert "FINGUARD_API_URL" in at_health.error[0].value
+
+    def html_on_inner_page(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/health":
+            return httpx.Response(200, json={"status": "ok", "model": "E05"})
+        return httpx.Response(
+            200,
+            text="<html><body>Unexpected HTML page</body></html>",
+            headers={"content-type": "text/html"},
+        )
+
+    with client.FinGuardClient(
+        base_url="http://wrong-service:8000",
+        transport=httpx.MockTransport(html_on_inner_page),
+    ) as bad_inner_api:
+        at_inner = AppTest.from_file(str(APP_PATH), default_timeout=15)
+        at_inner.session_state["api_client"] = bad_inner_api
+        at_inner.run()
+
+    assert not at_inner.exception
+    assert len(at_inner.error) == 1
+    assert "http://wrong-service:8000" in at_inner.error[0].value
+    assert "FINGUARD_API_URL" in at_inner.error[0].value
