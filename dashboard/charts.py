@@ -124,7 +124,7 @@ def _mean_valid(rows: list[dict[str, Any]], key: str) -> float | None:
 
 
 def summarize_drift(drift_data: dict[str, Any]) -> dict[str, Any]:
-    """Compute pre- and post-drift AP and aggregated PSI summaries from API data."""
+    """Compute pre- and post-drift AP and local-feature PSI summaries from API data."""
     drift_step = int(drift_data.get("drift_step", 43))
     steps = list(drift_data.get("steps") or [])
     before = [s for s in steps if int(s["time_step"]) < drift_step]
@@ -132,8 +132,8 @@ def summarize_drift(drift_data: dict[str, Any]) -> dict[str, Any]:
 
     ap_before = _mean_valid(before, "average_precision")
     ap_from = _mean_valid(from_step, "average_precision")
-    psi_agg_before = _mean_valid(before, "psi_aggregated")
-    psi_agg_from = _mean_valid(from_step, "psi_aggregated")
+    psi_local_before = _mean_valid(before, "psi_local")
+    psi_local_from = _mean_valid(from_step, "psi_local")
 
     ap_dropped_over_half = (
         ap_before is not None
@@ -142,11 +142,11 @@ def summarize_drift(drift_data: dict[str, Any]) -> dict[str, Any]:
         and ap_from < 0.5 * ap_before
     )
     psi_change_ratio = (
-        abs(psi_agg_from - psi_agg_before) / psi_agg_before
+        abs(psi_local_from - psi_local_before) / psi_local_before
         if (
-            psi_agg_before is not None
-            and psi_agg_before > 0
-            and psi_agg_from is not None
+            psi_local_before is not None
+            and psi_local_before > 0
+            and psi_local_from is not None
         )
         else None
     )
@@ -160,8 +160,8 @@ def summarize_drift(drift_data: dict[str, Any]) -> dict[str, Any]:
         "drift_step": drift_step,
         "ap_before": ap_before,
         "ap_from": ap_from,
-        "psi_agg_before": psi_agg_before,
-        "psi_agg_from": psi_agg_from,
+        "psi_local_before": psi_local_before,
+        "psi_local_from": psi_local_from,
         "psi_change_ratio": psi_change_ratio,
         "psi_insufficient": psi_insufficient,
     }
