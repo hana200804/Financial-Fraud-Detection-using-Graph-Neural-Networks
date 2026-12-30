@@ -1,6 +1,8 @@
 # Sửa lỗi sau đợt review toàn bộ dự án
 
-Đợt review ngày 30/12/2026 tìm ra 12 điểm. Đợt này sửa 6 điểm nhỏ, không đụng tới mô hình hay kết quả.
+Đợt review ngày 30/12/2026 tìm ra 12 điểm. Đợt 1 sửa 6 điểm ([PR #21](https://github.com/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/pull/21)), đợt 2 sửa 6 điểm còn lại. Không điểm nào đụng tới mô hình hay kết quả.
+
+## Đợt 1
 
 | Số | Điểm cần sửa | Người làm | Đề bài |
 |---|---|---|---|
@@ -13,9 +15,19 @@
 | 11 | Lời khuyên "train lại" trên trang Drift quá chắc chắn | Gemini | [gemini-dashboard.md](gemini-dashboard.md) |
 | | Chia việc, duyệt, ghép nhánh, mở PR, nghiệm thu | Claude | (file này) |
 
-Sáu điểm còn lại (4, 5, 6, 8, 9, 12) chưa làm trong đợt này.
+## Đợt 2
 
-## Quy ước chung cho hai phần
+| Số | Điểm cần sửa | Người làm | Đề bài |
+|---|---|---|---|
+| 4 | Thư viện không ghim phiên bản | Codex | [codex-dependencies.md](codex-dependencies.md) |
+| 12 | Chưa có file `LICENSE` | Codex | [codex-dependencies.md](codex-dependencies.md) |
+| 5 | `evaluate.py` mở được tập test mà không kiểm tra mô hình đã chốt | Gemini | [gemini-cleanup.md](gemini-cleanup.md) |
+| 6 | Đóng gói dữ liệu bị kẹt nếu lần trước dừng giữa chừng | Gemini | [gemini-cleanup.md](gemini-cleanup.md) |
+| 8 | Script Colab tuần 2–4 đã cũ | Gemini | [gemini-cleanup.md](gemini-cleanup.md) |
+| 9 | Hai hàm lấy tên CPU gần giống nhau | Gemini | [gemini-cleanup.md](gemini-cleanup.md) |
+| | Chia việc, duyệt, ghép nhánh, mở PR, nghiệm thu | Claude | (file này) |
+
+## Quy ước chung cho cả hai đợt
 
 **Không đổi:** mô hình, ngưỡng, lựa chọn mô hình, các phép so sánh, mọi file trong `reports/`, `configs/` và `notebooks/`. Cả hai tập test đã mở nên kết quả giữ nguyên như đã công bố.
 
@@ -28,14 +40,14 @@ Sáu điểm còn lại (4, 5, 6, 8, 9, 12) chưa làm trong đợt này.
 
 Ý chính: PSI ở bước 41 cao hơn bước 43, nhưng bước 41 mô hình vẫn tốt còn bước 43 thì hỏng. Kết luận "PSI không báo trước cú sụp" không đổi, chỉ đổi bằng chứng.
 
-**Chia file.** Không ai sửa file của người kia:
+**Chia file.** Không ai sửa file của người kia. Đợt 2 ghi danh sách ngay trong từng đề bài, đợt 1 chia như sau:
 
 - Codex: `README.md`, `docs/report.md`, `.github/workflows/full-data.yml`.
 - Gemini: `dashboard/app.py`, `dashboard/charts.py`, `dashboard/README.md`, `tests/test_dashboard.py`.
 
 **Không chạy việc nặng trên máy này.** Không train, không tải dữ liệu, không chạy Docker hay notebook, không cài package, không chạy cả bộ test. Bộ test đầy đủ chạy trên GitHub Actions.
 
-## Kết quả nghiệm thu (30/12/2026)
+## Kết quả nghiệm thu đợt 1 (30/12/2026)
 
 Claude đọc từng thay đổi, tính lại số liệu từ CSV và chạy dashboard với gói dữ liệu thật (bộ chấm điểm giả, vì Windows trên máy này chặn `xgboost.dll`).
 
