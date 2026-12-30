@@ -1,6 +1,6 @@
 # The comparisons were fixed before any model was trained.
 # selected: best mean validation AP among I01 to I05. It is committed before the test days are scored.
-selected: null
+selected: {experiment: I02}  # Mean validation AP 0.5642; next is I05 with 0.4521
 
 comparisons:
   - {name: Đặc trưng đồ thị cho XGBoost, a: I02, b: I01}

@@ -14,7 +14,7 @@
 | B. Dữ liệu, đặc trưng | Gemini | [B-gemini-data.md](B-gemini-data.md) | `src/finguard/ibm/{data,features}.py`, `scripts/ibm_prepare.py`, `tests/{test_ibm_data,test_ibm_features}.py` |
 | C. Giao thức, cấu hình, Colab, nghiệm thu | Claude | (file này) | `src/finguard/ibm/columns.py`, `configs/ibm*.yaml`, `colab/`, `docs/` |
 
-Sau khi A và B được merge: phần D (đánh giá, recall theo kiểu rửa tiền) và phần E (báo cáo) được giao riêng.
+Giao tiếp sau A và B: [D · đánh giá](D-evaluate.md) (Codex), [E1 · báo cáo và README](E1-codex-report.md) (Codex), [E2 · hình](E2-gemini-figures.md) (Gemini).
 
 ## Dữ liệu
 
@@ -85,9 +85,45 @@ Sắp theo `timestamp` rồi `tx_id`, chỉ gồm ngày 1–10, index 0..n−1.
 
 ## Tiêu chí nghiệm thu
 
-- [ ] Test pass trên GitHub Actions, gồm toàn bộ test cũ.
-- [ ] Dữ liệu khớp ba con số `expected`. Mọi dòng trong file kiểu rửa tiền khớp đúng một giao dịch có nhãn 1.
-- [ ] Sửa giao dịch của ngày sau `d` không làm đổi đặc trưng hay điểm của ngày `d`. Sửa nhãn không làm đổi đặc trưng.
-- [ ] Claude tính lại độc lập đặc trưng đồ thị của một mẫu giao dịch và phép tính của GINE: khớp.
-- [ ] Đủ 8 thí nghiệm × 5 seed. Ghi rõ run nào chạm trần số epoch.
-- [ ] Lựa chọn được commit trước khi chấm test.
+- [x] Test pass trên GitHub Actions, gồm toàn bộ test cũ.
+- [x] Dữ liệu khớp ba con số `expected`. Mọi dòng trong file kiểu rửa tiền khớp đúng một giao dịch có nhãn 1.
+- [x] Sửa giao dịch của ngày sau `d` không làm đổi đặc trưng hay điểm của ngày `d`. Sửa nhãn không làm đổi đặc trưng.
+- [x] Claude tính lại độc lập đặc trưng đồ thị của một mẫu giao dịch và phép tính của GINE: khớp.
+- [x] Đủ 8 thí nghiệm × 5 seed. Ghi rõ run nào chạm trần số epoch.
+- [x] Lựa chọn được commit trước khi chấm test.
+
+## Kết quả nghiệm thu (30/12/2026)
+
+Đạt cả sáu tiêu chí. 40 lượt train trên Colab T4 mất 122 phút. Lựa chọn I02 được commit ở `f81e9a2` lúc 10:17, trước khi chấm test. Test có 862.792 giao dịch, 956 là rửa tiền.
+
+| ID | AP validation | AP test | F1 test |
+|---|---:|---:|---:|
+| **I02 · XGBoost + đặc trưng đồ thị, được chọn** | 0,564 ± 0,005 | **0,497 ± 0,005** | **0,510 ± 0,008** |
+| I05 · GINE hai chiều | 0,452 ± 0,014 | 0,392 ± 0,016 | 0,434 ± 0,020 |
+| I02N · I02 bỏ `payment_format` | 0,457 ± 0,006 | 0,366 ± 0,005 | 0,343 ± 0,012 |
+| I04 · GINE theo dòng tiền | 0,369 ± 0,023 | 0,308 ± 0,037 | 0,366 ± 0,029 |
+| I05N · I05 bỏ `payment_format` | 0,333 ± 0,025 | 0,257 ± 0,016 | 0,320 ± 0,018 |
+| I01 · XGBoost | 0,073 ± 0,002 | 0,073 ± 0,001 | 0,147 ± 0,005 |
+| I03 · MLP | 0,054 ± 0,002 | 0,053 ± 0,002 | 0,110 ± 0,003 |
+| I01N · I01 bỏ `payment_format` | 0,008 ± 0,000 | 0,009 ± 0,000 | 0,034 ± 0,004 |
+
+| Câu hỏi | Hiệu AP trên test | KTC 95% |
+|---|---:|---|
+| 1. Đặc trưng đồ thị cho XGBoost (I02 − I01) | +0,424 | [+0,393, +0,449] |
+| 2. Message passing (I04 − I03) | +0,255 | [+0,229, +0,279] |
+| 2. Thêm chiều ngược (I05 − I04) | +0,085 | [+0,061, +0,106] |
+| 3. GNN so với XGBoost + đồ thị (I05 − I02) | −0,105 | [−0,126, −0,082] |
+| 4. Như câu 1, bỏ `payment_format` (I02N − I01N) | +0,357 | [+0,324, +0,386] |
+| 4. Như câu 3, bỏ `payment_format` (I05N − I02N) | −0,109 | [−0,133, −0,085] |
+
+- **Đồ thị rất có ích trên bộ này, cho cả XGBoost lẫn mạng nơ-ron.** GNN vẫn thấp hơn XGBoost có đặc trưng đồ thị. Bỏ `payment_format` làm mọi mô hình giảm nhưng không đổi câu trả lời nào.
+- **371 trong 956 giao dịch rửa tiền của test (39%) không thuộc kiểu nào trong file mô tả, và mô hình khá nhất cũng chỉ bắt được khoảng 3% nhóm này (I03, 3,02%).** Ở tám kiểu có cấu trúc, I02 bắt được từ 48% (`RANDOM`) đến 91% (`FAN-OUT`).
+- 20 lượt mạng nơ-ron dừng sớm ở epoch 175 đến 335, không lượt nào chạm trần 500.
+
+Claude kiểm tra độc lập bằng code riêng, không dùng code của dự án:
+
+- Nhãn, ngày, mã tài khoản và `amount_z` của cả 5.077.237 giao dịch khớp CSV gốc. 16 đặc trưng đồ thị của 65 giao dịch train và validation, đếm trực tiếp từ CSV, lệch dưới 1e-6.
+- Điểm validation của bốn mạng nơ-ron (seed 42) tính lại bằng PyTorch thuần từ trọng số đã lưu lệch dưới 1e-6. Điểm test của I02 seed 42 tính lại từ file mô hình cũng vậy.
+- AP, F1 của 40 lượt test và recall theo kiểu tính lại từ file điểm lệch dưới 1e-15. Khoảng tin cậy của sáu cặp gần trùng với một bootstrap viết riêng.
+
+Hạn chế cần nhớ: dữ liệu là mô phỏng, test chỉ có hai ngày, và bootstrap lấy mẫu lại từng giao dịch nên khoảng thật có thể rộng hơn.
