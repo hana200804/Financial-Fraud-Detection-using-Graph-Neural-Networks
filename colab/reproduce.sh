@@ -42,7 +42,7 @@ install_and_record_env() {
 }
 
 clean_old_reports() {
-    rm -f reports/*_val_*.csv reports/final_*.csv reports/inference_cost.csv
+    rm -f reports/{baseline,neural,hybrid,ablation}_val_*.csv reports/final_*.csv reports/inference_cost.csv
     echo "Removed committed validation, final, and inference_cost CSVs (kept api_benchmark.csv)"
 }
 
