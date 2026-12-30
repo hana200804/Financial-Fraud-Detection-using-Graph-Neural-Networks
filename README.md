@@ -1,8 +1,8 @@
 # FinGuard
 
-FinGuard đánh giá mô hình dạng cây và mạng nơ-ron đồ thị (GNN) để xếp hạng giao dịch Bitcoin bất hợp pháp trên bộ dữ liệu Elliptic, rồi phát lại cảnh báo lịch sử qua một ứng dụng AML.
+FinGuard đánh giá mô hình dạng cây và mạng nơ-ron đồ thị (GNN) để xếp hạng giao dịch bất hợp pháp trên Elliptic và IBM AML. API và dashboard phát lại cảnh báo lịch sử trên Elliptic.
 
-## Kết quả trên tập test
+## Kết quả trên tập test Elliptic
 
 Tập test gồm các bước thời gian 35–49. AP (Average Precision) đo chất lượng xếp hạng giao dịch illicit. F1 đo chất lượng cảnh báo tại ngưỡng chọn trên validation. Bảng dùng trung bình qua 5 seed từ [kết quả test](reports/final_test_summary.csv).
 
@@ -17,9 +17,18 @@ Tập test gồm các bước thời gian 35–49. AP (Average Precision) đo ch
 
 ## Ba phát hiện chính
 
-1. **GNN không thắng XGBoost về AP.** GNN tốt nhất trên test là GAT với 0,620. GraphSAGE, GNN tốt nhất trên validation, thấp hơn E05 0,241 AP (khoảng tin cậy 95% từ 0,211 đến 0,267). E05 dẫn đầu nhóm chính trên validation (0,988), nhưng không có AP test cao nhất. E06 ngang E05 theo so sánh cặp (khoảng tin cậy 95% của hiệu AP từ −0,002 đến +0,010). E05T có AP cao hơn, nhưng đã thuộc nhóm phụ vì bước thời gian khi dự đoán nằm ngoài khoảng huấn luyện. Giữ E05 theo lựa chọn đã khóa trước khi xem test. [Cấu hình đã khóa](configs/final.yaml) · [So sánh theo cặp](reports/final_comparisons.csv)
+1. **Trên Elliptic, XGBoost đạt AP cao hơn các GNN đã thử.** GNN tốt nhất trên test là GAT với 0,620. GraphSAGE, GNN tốt nhất trên validation, thấp hơn E05 0,241 AP (khoảng tin cậy 95% từ 0,211 đến 0,267). E05 dẫn đầu nhóm chính trên validation (0,988), nhưng không có AP test cao nhất. Chưa phân biệt được AP của E06 và E05 qua so sánh cặp (khoảng tin cậy 95% của hiệu AP từ −0,002 đến +0,010). E05T có AP cao hơn, nhưng đã thuộc nhóm phụ vì bước thời gian khi dự đoán nằm ngoài khoảng huấn luyện. Giữ E05 theo lựa chọn đã khóa trước khi xem test. [Cấu hình đã khóa](configs/final.yaml) · [So sánh theo cặp](reports/final_comparisons.csv)
 2. **Tách dữ liệu huấn luyện giúp mô hình kết hợp mất ít AP hơn.** Huấn luyện GNN và Random Forest trên các bước riêng giảm rủi ro rò rỉ nhãn qua embedding. Cả hai cách ghép đều giảm AP test: 0,048 đến 0,243 khi học chung nhãn, 0,006 đến 0,038 khi tách bước (mức 0,006 sát 0, chưa chắc chắn), so với Random Forest dùng cùng các bước huấn luyện rừng và cùng bộ đặc trưng gốc. [So sánh theo cặp](reports/final_comparisons.csv)
 3. **Mọi mô hình gần như mất tác dụng từ bước 43, và PSI không báo trước.** AP trung bình theo bước của E05 giảm từ 0,900 xuống 0,094. Trước đó E05 bắt được khoảng 756 trong 914 giao dịch illicit, từ bước 43 chỉ còn khoảng 5 trong 169. Phát hiện cú sụp khi vận hành cần phản hồi từ kết quả điều tra cảnh báo. [AP theo bước](reports/final_test_by_step.csv) · [Phân tích cuối](notebooks/05_final_analysis.ipynb)
+
+## Kiểm chứng trên bộ dữ liệu thứ hai
+
+Trên IBM AML (HI-Small) mô phỏng, tài khoản là node và giao dịch là cạnh cần phân loại. Truyền thông điệp cải thiện AP so với MLP, còn XGBoost đạt AP cao nhất khi thêm đặc trưng đồ thị. Bỏ `payment_format` làm giảm AP ở cả ba mô hình được chạy lại, nhưng XGBoost có đặc trưng đồ thị vẫn có AP cao hơn GINE hai chiều. [Giao thức, nguồn số liệu và kết quả đầy đủ](docs/report.md#9-kiểm-chứng-trên-ibm-aml)
+
+| Mô hình | AP test | F1 test |
+|---|---:|---:|
+| I02 · XGBoost + đặc trưng đồ thị | 0,497 | 0,510 |
+| I05 · GINE hai chiều | 0,392 | 0,434 |
 
 ## Hệ thống
 
