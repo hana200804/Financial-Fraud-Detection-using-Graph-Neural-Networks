@@ -47,7 +47,7 @@ Trên IBM AML, chỉ cần thêm 16 đặc trưng tính từ mạng lưới, nh�
 
 ### Mô hình có thể hỏng đột ngột mà không có báo trước
 
-Trên Elliptic, XGBoost bắt được khoảng 756 trong 914 giao dịch bất hợp pháp trước bước thời gian 43, nhưng từ bước đó chỉ còn khoảng 5 trong 169. PSI, chỉ số hay dùng để phát hiện dữ liệu thay đổi, vẫn là 1,26 ở cả bước 42 và 43. Vì vậy khi vận hành thật, cần đối chiếu cảnh báo với kết quả điều tra.
+Trên Elliptic, XGBoost bắt được khoảng 756 trong 914 giao dịch bất hợp pháp trước bước thời gian 43, nhưng từ bước đó chỉ còn khoảng 5 trong 169. Theo [Weber et al.](https://arxiv.org/abs/1908.02591), đó là lúc một chợ đen đóng cửa. PSI, chỉ số hay dùng để phát hiện dữ liệu thay đổi, vẫn là 1,26 ở cả bước 42 và 43. Vì vậy khi vận hành thật, cần đối chiếu cảnh báo với kết quả điều tra.
 
 ![AP của bốn mô hình trên Elliptic theo thời gian, cùng rơi xuống gần 0 tại bước 43.](docs/figures/drift.png)
 
@@ -127,6 +127,15 @@ docker compose up --build
 Mở [dashboard](http://127.0.0.1:8501) hoặc [tài liệu API](http://127.0.0.1:8000/docs).
 
 </details>
+
+## Dựa trên nghiên cứu có sẵn
+
+Hai kết luận chính đã có nghiên cứu trước cho kết quả cùng hướng:
+
+- [Weber et al. (2019)](https://arxiv.org/abs/1908.02591) công bố bộ Elliptic, cho thấy Random Forest tốt hơn GNN (GCN) và mọi mô hình sụp từ bước 43.
+- [Altman et al. (2023)](https://arxiv.org/abs/2306.16424) công bố bộ IBM AML. Trên HI-Small, bản dùng ở đây, XGBoost có đặc trưng đồ thị cũng đạt F1 cao hơn các GNN.
+
+Dự án này kiểm chứng lại bằng một quy trình chung cho cả hai bộ: chọn mô hình trước khi mở tập test, chạy 5 lần và tính khoảng tin cậy. Phần làm thêm là kiểm tra PSI có báo trước cú sụp không, thử nghiệm rò rỉ nhãn khi ghép GNN với Random Forest, và đóng gói thành API cùng dashboard.
 
 ## Hạn chế
 
