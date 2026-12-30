@@ -17,6 +17,12 @@ Giao diện Streamlit cho chuyên viên chống rửa tiền (AML), phát lại 
 
 ## Chạy cục bộ
 
+Nếu chỉ cần chạy dashboard, cài các thư viện từ thư mục gốc của dự án:
+
+```powershell
+python -m pip install -c constraints.txt streamlit plotly networkx httpx
+```
+
 Khởi động FinGuard API trước, sau đó chạy từ thư mục gốc của dự án (thêm `STREAMLIT_CLIENT_TOOLBAR_MODE=viewer` hoặc `--client.toolbarMode=viewer` để ẩn nút Deploy):
 
 ```powershell
@@ -40,9 +46,9 @@ streamlit run dashboard/app.py
 
 ## Chạy bằng Docker
 
-Build từ thư mục `dashboard/` (hoặc dùng `docker compose up --build` ở thư mục gốc):
+Build từ thư mục gốc của dự án hoặc dùng `docker compose up --build`:
 
 ```bash
-docker build -t finguard-dashboard ./dashboard
+docker build -t finguard-dashboard -f dashboard/Dockerfile .
 docker run --rm -p 127.0.0.1:8501:8501 -e FINGUARD_API_URL=http://host.docker.internal:8000 finguard-dashboard
 ```

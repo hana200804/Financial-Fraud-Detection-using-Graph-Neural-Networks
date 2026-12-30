@@ -15,9 +15,11 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: pip install "torch<2.15" --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -e ".[dev]"
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
+      - run: pip install "torch==2.14.1" --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -c constraints.txt -e ".[dev]"
       - run: python -m pytest -q
   api-image:
     runs-on: ubuntu-latest
@@ -28,11 +30,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: pyproject.toml
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
       - run: docker build -t finguard-api .
       # The test fixture leaves a small synthetic serving folder behind.
       - run: |
-          pip install -e ".[api]" pytest httpx
+          pip install -c constraints.txt -e ".[api]" pytest httpx
           python -m pytest -q tests/test_api.py -k test_transaction_and_risk --basetemp=sample
           chmod -R a+rX sample
       - name: Start the container and call the API

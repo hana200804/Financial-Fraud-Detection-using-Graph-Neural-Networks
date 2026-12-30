@@ -1,5 +1,12 @@
 *
 !pyproject.toml
+!constraints.txt
+!dashboard/
+dashboard/*
+!dashboard/Dockerfile
+!dashboard/app.py
+!dashboard/client.py
+!dashboard/charts.py
 !src/
 !src/finguard/
 !src/finguard/**
