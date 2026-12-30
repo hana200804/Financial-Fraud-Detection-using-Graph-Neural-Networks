@@ -36,6 +36,8 @@ Nguồn: [Altman et al. 2023](https://arxiv.org/abs/2306.16424), file `HI-Small_
 - Sáu cặp so sánh trong `configs/ibm_final.yaml` được chốt trước khi train. Mô hình được chọn sẽ điền sau khi có validation và commit **trước** khi chấm test. Test chỉ mở một lần.
 - Không tuning. `configs/ibm.yaml` chỉ được sửa `max_epochs` nếu bước đo thời gian trên Colab cho thấy cần, và phải sửa trước khi train chính thức.
 
+**Đo thử trên T4 trước khi train chính thức (30/12/2026, seed 42, chỉ validation).** Dữ liệu khớp cả ba số `expected`, mọi dòng kiểu rửa tiền đều khớp một giao dịch. RAM cao nhất 7,6 GB, GPU cao nhất 5,7 GB. MLP, GINE và GINE hai chiều tự dừng ở epoch 195, 280 và 225 khi trần là 1.000. Trần được nâng từ 300 lên 500 để không cắt sớm seed nào. Không đổi siêu tham số khác.
+
 | ID | Mô hình | Đầu vào | Dùng đồ thị |
 |---|---|---|---|
 | I01 | XGBoost | giao dịch | |

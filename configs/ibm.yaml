@@ -37,7 +37,7 @@ params:
     dropout: 0.1
     lr: 0.003
     pos_weight: 6.0
-    max_epochs: 300
+    max_epochs: 500  # A pilot with seed 42 stopped early at epochs 195 to 280
     eval_every: 5
     patience: 50
 
