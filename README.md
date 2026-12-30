@@ -152,4 +152,4 @@ Dự án này kiểm chứng lại bằng một quy trình chung cho cả hai b�
 
 ## Giấy phép
 
-Mã nguồn được phát hành theo [giấy phép MIT](LICENSE). Hai bộ dữ liệu Elliptic Bitcoin và IBM AML tuân theo điều khoản của bên phát hành và không nằm trong kho mã nguồn này.
+Mã nguồn được phát hành theo [giấy phép MIT](LICENSE). Hai bộ dữ liệu không nằm trong kho mã nguồn này và có giấy phép riêng: [Elliptic](https://www.kaggle.com/datasets/ellipticco/elliptic-data-set) theo CC BY-NC-ND 4.0 (phi thương mại, không phát hành bản đã chỉnh sửa), [IBM AML](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml) theo CDLA-Sharing 1.0.

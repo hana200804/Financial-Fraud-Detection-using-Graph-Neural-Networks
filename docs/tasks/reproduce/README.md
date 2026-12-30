@@ -36,4 +36,4 @@ Claude tính lại độc lập từ CSV của lần chạy mới:
 - Dashboard hiện đủ 507 cảnh báo ở bước 35, trang Đánh giá và Drift hiển thị được.
 - Hai container chạy bằng user thường, API không ghi được vào `data/serving/`.
 
-Chưa kiểm tra: chạy lần lượt các lệnh PowerShell trong README trên một máy Windows mới. Lần chạy lại dùng cùng các script đó trên Linux.
+Trên Windows, [GitHub Actions](https://github.com/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/actions/runs/52779924670) cài từ đầu bằng lệnh trong README và chạy đủ 278 test. Phần huấn luyện và chấm trên dữ liệu thật mới chỉ chạy lại trên Linux.
