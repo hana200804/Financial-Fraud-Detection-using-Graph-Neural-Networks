@@ -34,3 +34,18 @@ Sáu điểm còn lại (4, 5, 6, 8, 9, 12) chưa làm trong đợt này.
 - Gemini: `dashboard/app.py`, `dashboard/charts.py`, `dashboard/README.md`, `tests/test_dashboard.py`.
 
 **Không chạy việc nặng trên máy này.** Không train, không tải dữ liệu, không chạy Docker hay notebook, không cài package, không chạy cả bộ test. Bộ test đầy đủ chạy trên GitHub Actions.
+
+## Kết quả nghiệm thu (30/12/2026)
+
+Claude đọc từng thay đổi, tính lại số liệu từ CSV và chạy dashboard với gói dữ liệu thật (bộ chấm điểm giả, vì Windows trên máy này chặn `xgboost.dll`).
+
+| Điểm | Kết quả |
+|---|---|
+| 1 | README, báo cáo và trang Drift đều dùng PSI của nhóm cục bộ. Hai ô trên trang Drift ra 0,181 và 0,172. |
+| 2 | Chọn bước 40, sang hai trang khác rồi quay lại: thanh trượt vẫn ở 40. Nút Phát vẫn tự chuyển bước. |
+| 3 | So bộ lọc với mọi file trong repo: file dùng cho E05, API và dashboard đều khiến bài kiểm tra chạy, file chỉ của IBM AML thì không. |
+| 7 | API trả về HTML ở `/health` hoặc ở trang bên trong: hiện thông báo kèm địa chỉ API, không còn lỗi Python. |
+| 10 | Có một gạch đầu dòng mới trong phần hạn chế của báo cáo. |
+| 11 | Trang Drift khuyên đánh giá lại mô hình khi có nhãn mới. |
+
+Claude sửa thêm hai chỗ nhỏ khi duyệt: viết lại một câu về PSI trong README cho dễ hiểu, và đổi một ghi chú trong code sang tiếng Anh cho cùng kiểu.
