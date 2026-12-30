@@ -6,6 +6,8 @@ FinGuard xếp hạng giao dịch Bitcoin bất hợp pháp trên đồ thị El
 
 Ba phát hiện chính định hình cách đọc kết quả. Thứ nhất, GNN không thắng XGBoost về AP test, dù có cặp GNN thắng MLP khi dùng cùng bộ đặc trưng. Thứ hai, Random Forest hưởng lợi từ đặc trưng tổng hợp có sẵn, còn thêm embedding của GNN làm giảm AP ở mọi phép so sánh với đối chứng tương ứng. Tách theo bước thời gian giúp mức giảm nhỏ hơn. Thứ ba, mọi mô hình gần như mất tác dụng từ bước 43. Chỉ số ổn định phân phối (PSI) không báo trước cú sụp này. [So sánh theo cặp](../reports/final_comparisons.csv) · [Phân tích cuối](../notebooks/05_final_analysis.ipynb)
 
+Trên IBM AML mô phỏng, XGBoost với đặc trưng đồ thị cũng đạt AP cao hơn các GNN đã thử, còn truyền thông điệp cải thiện AP so với MLP. [Kiểm chứng trên IBM AML](#9-kiểm-chứng-trên-ibm-aml)
+
 ## 2. Dữ liệu và cách chia
 
 Elliptic có 203.769 giao dịch (node) và 234.355 dòng tiền có hướng (cạnh), trải trên 49 bước thời gian. Mỗi cạnh nằm trong một bước. Mỗi giao dịch có 93 đặc trưng cục bộ (`local`) và 72 đặc trưng tổng hợp từ hàng xóm. Nhóm `all` dùng cả hai. Giao dịch `unknown` vẫn xuất hiện trong đồ thị và có thể cung cấp thông tin khi truyền thông điệp. Loss có giám sát và chỉ số đánh giá dùng phần có nhãn. [Mô tả dữ liệu](../data/README.md) · [Nghiệm thu dữ liệu](tasks/week1/README.md)
@@ -43,7 +45,7 @@ Notebook 03 phân tích lượt chạy tuần 3 với trần 1.000 epoch. CSV ne
 
 ### RQ1. Cấu trúc đồ thị có giúp phát hiện giao dịch illicit?
 
-**Lợi ích phụ thuộc kiến trúc và đối chứng. GNN không thắng XGBoost.** Trên toàn test, GraphSAGE local (E10) kém E05 0,241 AP, với KTC 95% của hiệu E10 − E05 là [−0,267, −0,211]. So với MLP local (E07), trước bước 43, cả GraphSAGE, GAT và GCN đều thấp hơn. Trên toàn test, GAT cao hơn MLP về AP, nhưng thấp hơn ở từng bước trước mốc 43. Notebook 05 ghi nhận MLP chấm điểm rất cao cho nhiều giao dịch hợp pháp từ bước 43, làm thay đổi thứ hạng khi gộp mọi giao dịch. Với `all`, GraphSAGE có lợi thế rõ trước MLP, vốn chỉ đạt AP test 0,310. [So sánh theo cặp](../reports/final_comparisons.csv) · [Phân tích cuối](../notebooks/05_final_analysis.ipynb)
+**Trên Elliptic, lợi ích phụ thuộc kiến trúc và đối chứng, và XGBoost đạt AP cao hơn các GNN đã thử.** Trên toàn test, GraphSAGE local (E10) kém E05 0,241 AP, với KTC 95% của hiệu E10 − E05 là [−0,267, −0,211]. So với MLP local (E07), trước bước 43, cả GraphSAGE, GAT và GCN đều thấp hơn. Trên toàn test, GAT cao hơn MLP về AP, nhưng thấp hơn ở từng bước trước mốc 43. Notebook 05 ghi nhận MLP chấm điểm rất cao cho nhiều giao dịch hợp pháp từ bước 43, làm thay đổi thứ hạng khi gộp mọi giao dịch. Với `all`, GraphSAGE có lợi thế rõ trước MLP, vốn chỉ đạt AP test 0,310. [So sánh theo cặp](../reports/final_comparisons.csv) · [Phân tích cuối](../notebooks/05_final_analysis.ipynb)
 
 | Cặp A − B | Giai đoạn | Hiệu AP | KTC 95% |
 |---|---|---:|---:|
@@ -59,7 +61,7 @@ Trên validation, ablation cho AP 0,956 với cạnh thật, 0,948 khi bỏ cạ
 
 ### RQ2. Khai thác thông tin đồ thị bằng cách nào?
 
-**Đặc trưng tổng hợp giúp Random Forest. Với XGBoost, E06 và E05 ngang nhau theo khoảng tin cậy.** Thêm đặc trưng tổng hợp làm AP test của Random Forest tăng 0,026 (KTC 95% [+0,018, +0,035], E04 − E03). Với XGBoost, hiệu E06 − E05 là +0,004 (KTC [−0,002, +0,010]). Trên validation, AP giảm khi thêm nhóm đặc trưng này cho cả hai mô hình. Kết quả phụ thuộc giai đoạn đánh giá. [Validation baseline](../reports/baseline_val_summary.csv) · [So sánh test](../reports/final_comparisons.csv)
+**Đặc trưng tổng hợp giúp Random Forest. Với XGBoost, chưa phân biệt được AP của E06 và E05.** Thêm đặc trưng tổng hợp làm AP test của Random Forest tăng 0,026 (KTC 95% [+0,018, +0,035], E04 − E03). Với XGBoost, hiệu E06 − E05 là +0,004 (KTC [−0,002, +0,010]). Trên validation, AP giảm khi thêm nhóm đặc trưng này cho cả hai mô hình. Kết quả phụ thuộc giai đoạn đánh giá. [Validation baseline](../reports/baseline_val_summary.csv) · [So sánh test](../reports/final_comparisons.csv)
 
 **E05 không có AP test cao nhất.** E06 đạt 0,773 và E05 đạt 0,769. E05T đạt 0,780, cao hơn E05 ở cả 5 seed. Bản T là thí nghiệm phụ do đặc trưng thời gian phải ngoại suy. E05 được giữ vì đạt AP validation cao nhất trong nhóm chính theo quy tắc đã khóa. Đổi lựa chọn sau khi nhìn test sẽ dùng chính test để chọn mô hình. Mô hình kết hợp E17/holdout có F1 test cao nhất, 0,746, nhưng AP là 0,747. [Cấu hình khóa](../configs/final.yaml) · [Kết quả test](../reports/final_test_summary.csv) · [Test từng seed](../reports/final_test_runs.csv)
 
@@ -116,13 +118,60 @@ Nghiệm thu cho thấy API chấm lại 67.504 giao dịch với sai khác đi�
 
 Benchmark API đo 800 yêu cầu mỗi dòng, với trình đo và API trên cùng máy Intel Xeon 2,00 GHz. Số đo bao gồm xử lý yêu cầu HTTP. Bảng chi phí suy luận ở RQ4 đo chấm điểm theo snapshot trong tiến trình. [Benchmark API](../reports/api_benchmark.csv)
 
-## 9. Hạn chế và hướng tiếp theo
+## 9. Kiểm chứng trên IBM AML
+
+IBM AML (HI-Small) kiểm tra liệu kết quả trên Elliptic có lặp lại khi đồ thị và nhãn thay đổi. Trên Elliptic, node là giao dịch Bitcoin, cạnh nối các giao dịch theo dòng tiền và nhiều giao dịch thiếu nhãn. IBM AML mô phỏng dòng tiền ngân hàng, có nhãn đầy đủ, dùng tài khoản làm node và phân loại từng giao dịch trên cạnh. Trong dữ liệu mô phỏng này, `payment_format` gần như lộ nhãn: ACH chiếm 83% giao dịch rửa tiền trong train. Vì vậy, các bản đuôi `N` bỏ đặc trưng này để kiểm tra mức độ phụ thuộc vào nó. [Mô tả dữ liệu](tasks/ibm/README.md#dữ-liệu)
+
+### Giao thức
+
+Chia theo ngày, với train từ ngày 1–6, validation ngày 7–8 và test ngày 9–10. Mỗi lô được chấm vào cuối ngày. Để chấm ngày `d`, XGBoost và GNN dùng cùng cửa sổ từ ngày `d − 2` đến hết ngày `d`. I02 nhận thêm 16 đặc trưng đồ thị tính tay, còn GNN tổng hợp thông tin từ các giao dịch trong cửa sổ qua truyền thông điệp với đầu vào trên cạnh. Phép thử đối chiếu hai cách khai thác cùng dữ liệu đồ thị với bộ đầu vào khác nhau. [Giao thức IBM AML](tasks/ibm/README.md#giao-thức-khóa-trước-khi-train) · [Cấu hình](../configs/ibm.yaml) · [Danh sách đặc trưng](../src/finguard/ibm/columns.py)
+
+Sáu cặp so sánh được chốt trước khi huấn luyện. Mọi mô hình dùng siêu tham số cố định, không tuning. I02 được chọn theo AP trung bình cao nhất trên validation trong nhóm chính và được khóa trước lần mở test duy nhất. Test có 862.792 giao dịch, trong đó 956 giao dịch được gắn nhãn rửa tiền. Tổng test được tính bằng cách cộng số giao dịch và số nhãn dương theo ngày, mỗi ngày tính một lần. [So sánh đã khóa](../configs/ibm_final.yaml) · [Nghiệm thu](tasks/ibm/README.md#kết-quả-nghiệm-thu-30122026) · [CSV theo ngày](../reports/ibm_test_by_step.csv)
+
+### Kết quả và đối chứng
+
+AP đo chất lượng xếp hạng. F1 test sử dụng ngưỡng tối đa hóa F1 trên validation của từng lượt. Bảng ghi trung bình ± độ lệch chuẩn mẫu qua 5 seed. [CSV validation](../reports/ibm_val_summary.csv) · [CSV test](../reports/ibm_test_summary.csv) · [Từng seed test](../reports/ibm_test_runs.csv)
+
+| Mô hình | AP validation | F1 validation | AP test | F1 test |
+|---|---:|---:|---:|---:|
+| **I02 · XGBoost + đặc trưng đồ thị, được chọn** | **0,564 ± 0,005** | **0,595 ± 0,005** | **0,497 ± 0,005** | **0,510 ± 0,008** |
+| I05 · GINE hai chiều | 0,452 ± 0,014 | 0,495 ± 0,016 | 0,392 ± 0,016 | 0,434 ± 0,020 |
+| I02N · I02 bỏ `payment_format` | 0,457 ± 0,006 | 0,480 ± 0,007 | 0,366 ± 0,005 | 0,343 ± 0,012 |
+| I04 · GINE theo chiều dòng tiền | 0,369 ± 0,023 | 0,427 ± 0,021 | 0,308 ± 0,037 | 0,366 ± 0,029 |
+| I05N · I05 bỏ `payment_format` | 0,333 ± 0,025 | 0,404 ± 0,021 | 0,257 ± 0,016 | 0,320 ± 0,018 |
+| I01 · XGBoost, đặc trưng giao dịch | 0,073 ± 0,002 | 0,160 ± 0,002 | 0,073 ± 0,001 | 0,147 ± 0,005 |
+| I03 · MLP, đặc trưng giao dịch | 0,054 ± 0,002 | 0,121 ± 0,003 | 0,053 ± 0,002 | 0,110 ± 0,003 |
+| I01N · I01 bỏ `payment_format` | 0,008 ± 0,000 | 0,031 ± 0,001 | 0,009 ± 0,000 | 0,034 ± 0,004 |
+
+![AP validation và test của các mô hình IBM AML.](figures/ibm_ap.png)
+
+1. **Đặc trưng đồ thị giúp XGBoost.** I02 − I01 đạt +0,424 AP test, KTC 95% [+0,393, +0,449].
+2. **Truyền thông điệp giúp mạng nơ-ron ở cả hai bước.** Thêm chiều dòng tiền (I04 − I03) cho +0,255 AP, KTC 95% [+0,229, +0,279]. Thêm chiều ngược (I05 − I04) cho +0,085 AP, KTC 95% [+0,061, +0,106].
+3. **GINE hai chiều có AP thấp hơn XGBoost với đặc trưng đồ thị.** I05 − I02 là −0,105 AP, KTC 95% [−0,126, −0,082].
+4. **Bỏ `payment_format` làm AP giảm ở cả ba mô hình được chạy lại.** Lợi ích của đặc trưng đồ thị cho XGBoost vẫn rõ (I02N − I01N là +0,357 AP, KTC 95% [+0,324, +0,386]). GINE hai chiều vẫn thấp hơn XGBoost với đặc trưng đồ thị (I05N − I02N là −0,109 AP, KTC 95% [−0,133, −0,085]). Phép thử phụ kiểm tra lại hai kết luận này.
+
+Mỗi hiệu lấy AP trung bình qua seed của A trừ B. Bootstrap ghép cặp lấy mẫu lại từng giao dịch trong mỗi ngày, dùng chung mẫu cho hai mô hình. Giao dịch trong cùng một vụ rửa tiền phụ thuộc nhau, nên khoảng tin cậy thật có thể rộng hơn. [CSV hiệu AP và KTC](../reports/ibm_test_comparisons.csv) · [Cách tính bootstrap](../src/finguard/evaluation/uncertainty.py)
+
+### Nhóm phát hiện được và nhóm còn bỏ sót
+
+So với XGBoost chỉ dùng đặc trưng giao dịch, I02 cải thiện recall nhiều nhất ở `SCATTER-GATHER` và `FAN-OUT`, lần lượt +53,3 và +52,6 điểm phần trăm. Các mức tăng lấy recall I02 trừ I01 rồi nhân 100. Trong các kiểu được mô tả, recall của I02 trải từ 48% với `RANDOM` đến 91% với `FAN-OUT`. Recall ở đây là tỷ lệ phát hiện tại ngưỡng chọn trên validation, lấy trung bình qua seed. Nhóm `NONE` gồm 371 trong 956 giao dịch rửa tiền (39%, tính từ 371 chia 956), không được gán kiểu trong tệp mô tả. Nhóm này hầu như bị bỏ sót. Recall cao nhất chỉ khoảng 3% (I03 đạt 3,02%). [CSV theo kiểu](../reports/ibm_test_patterns.csv)
+
+![Recall test theo kiểu rửa tiền trên IBM AML, gồm nhóm NONE.](figures/ibm_patterns.png)
+
+### Đối chiếu với Elliptic
+
+Trên từng bộ dữ liệu, cấu hình XGBoost có AP cao nhất trong các mô hình đã thử. Lợi ích của đồ thị phụ thuộc dữ liệu và cách đưa thông tin vào mô hình. Trên Elliptic, KTC của hiệu AP khi thêm đặc trưng tổng hợp vào XGBoost chứa 0, nên chưa phân biệt được hai cấu hình. Trên IBM AML, lợi ích của đặc trưng đồ thị cho XGBoost hiện rõ cả khi bỏ hình thức thanh toán. Kết quả các GNN dùng đặc trưng cục bộ kém MLP trước bước 43 chỉ áp dụng cho lát cắt đó của Elliptic. Trên IBM AML, GINE cải thiện AP so với MLP khi dùng cùng đặc trưng giao dịch. [So sánh Elliptic](../reports/final_comparisons.csv) · [So sánh IBM AML](../reports/ibm_test_comparisons.csv)
+
+Altman et al. báo F1 lớp rửa tiền trên HI-Small là 63,23% cho XGBoost với đặc trưng đồ thị (GFP) và 56,77% cho PNA. Các giá trị này dùng để tham khảo vì cách chia tập và đặc trưng khác với thí nghiệm FinGuard. [Bảng 2 của Altman et al.](https://arxiv.org/abs/2306.16424)
+
+## 10. Hạn chế và hướng tiếp theo
 
 - **Đặc trưng ẩn danh.** Hệ thống chỉ chấm được giao dịch sẵn có trong bộ dữ liệu. Muốn chấm giao dịch mới cần nguồn dữ liệu và cách dựng đặc trưng có thể tái tạo tại thời điểm chấm.
 - **Thông tin phân phối có sẵn trong dữ liệu gốc.** Bên phát hành đã chuẩn hóa trên cả 49 bước. Nên kiểm tra lại trên dữ liệu có thể chuẩn hóa chỉ từ giai đoạn huấn luyện.
 - **Phạm vi quan sát hẹp.** Bước 32 chứa 342 trong 591 giao dịch illicit của validation, và khoảng 77,15% giao dịch toàn bộ dữ liệu chưa có nhãn. Đánh giá cuốn chiếu và bổ sung nhãn sau biến động sẽ cho biết kết quả có lặp lại ở các giai đoạn khác hay không. KTC hiện tại chỉ dùng các bước test đã quan sát. [Nguồn dữ liệu](../data/README.md) · [Hạn chế trong phân tích cuối](../notebooks/05_final_analysis.ipynb)
+- **IBM AML chỉ có hai ngày test trên dữ liệu mô phỏng.** Kết quả phản ánh các điều kiện đã quan sát và cần kiểm chứng trên dữ liệu giao dịch thực. API và dashboard vẫn chỉ phục vụ Elliptic.
 
-## 10. Phụ lục
+## 11. Phụ lục
 
 ### Toàn bộ kết quả test
 
@@ -163,6 +212,8 @@ AP và F1 là trung bình ± độ lệch chuẩn qua seed. Các cột còn lạ
 
 `colab/reproduce.ipynb` chạy toàn bộ từ dữ liệu gốc và so với số liệu trong báo cáo này. Lần chạy ngày 30/12/2026 trên một máy Colab mới cho mọi mô hình cây trùng khớp. AP test trung bình của GNN lệch tối đa 0,010, của mô hình kết hợp tối đa 0,022. Cả 28 hiệu AP có KTC không chứa 0 đều giữ dấu. [Kết quả chạy lại](tasks/reproduce/README.md)
 
+Để tái lập thí nghiệm IBM AML từ dữ liệu HI-Small, mở [notebook IBM AML](../colab/ibm.ipynb) trên Colab và làm theo các bước huấn luyện, kiểm tra lựa chọn đã khóa rồi chấm test.
+
 Theo [lệnh trong README](../README.md#cách-chạy-lại) để chuẩn bị dữ liệu, huấn luyện, chấm test và tạo `data/serving/` trước khi chạy Compose. Khi dùng Colab, lưu lại môi trường và mang mô hình cùng file dự đoán test của một lượt chạy về chung thư mục gốc. Quy trình gốc kiểm tra sai khác trên validation trước khi mở test. [Huấn luyện lại và chấm test](../colab/week5.sh) · [Đóng gói và đo API](../colab/week6.sh)
 
 Để cập nhật riêng báo cáo từ CSV có sẵn, chạy hai lệnh sau trong môi trường đã cài `.[dev]`.
@@ -184,6 +235,7 @@ python -m pytest tests/test_make_figures.py
 | AP và số illicit trước/sau bước 43, số cảnh báo | [CSV theo bước](../reports/final_test_by_step.csv), lấy trung bình AP qua seed rồi qua bước hoặc đếm nhãn một lần mỗi bước. [Notebook 05](../notebooks/05_final_analysis.ipynb) cho số cảnh báo. |
 | PSI 1,26 ở bước 42 và 43 | [CSV drift](../reports/final_drift.csv), lấy trung bình `psi` của các dòng `agg_` theo từng bước. |
 | Chi phí snapshot, độ trễ API, số đo nghiệm thu | [Chi phí suy luận](../reports/inference_cost.csv), [benchmark API](../reports/api_benchmark.csv), [nghiệm thu](tasks/week6/README.md) và [notebook 05](../notebooks/05_final_analysis.ipynb). |
+| IBM AML trong README và báo cáo | [Giao thức, ACH và nghiệm thu](tasks/ibm/README.md), [validation](../reports/ibm_val_summary.csv), [test](../reports/ibm_test_summary.csv), [seed](../reports/ibm_test_runs.csv), [số giao dịch theo ngày](../reports/ibm_test_by_step.csv), [hiệu AP và KTC](../reports/ibm_test_comparisons.csv), [recall theo kiểu](../reports/ibm_test_patterns.csv) và [F1 tham khảo ở Bảng 2](https://arxiv.org/abs/2306.16424). |
 | Python, phần cài GPU và cổng Compose trong README | [Cấu hình đóng gói Python](../pyproject.toml), [Dockerfile](../Dockerfile) và [cấu hình Compose](../compose.yaml). |
 
 Các giá trị hiển thị được làm tròn đến chữ số gần nhất từ nguồn.
