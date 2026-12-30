@@ -61,3 +61,19 @@ Claude đọc từng thay đổi, tính lại số liệu từ CSV và chạy da
 | 11 | Trang Drift khuyên đánh giá lại mô hình khi có nhãn mới. |
 
 Claude sửa thêm hai chỗ nhỏ khi duyệt: viết lại một câu về PSI trong README cho dễ hiểu, và đổi một ghi chú trong code sang tiếng Anh cho cùng kiểu.
+
+## Kết quả nghiệm thu đợt 2 (30/12/2026)
+
+| Điểm | Kết quả |
+|---|---|
+| 4 | `constraints.txt` ghim 143 gói. Claude so từng số với log CI của PR #21: khớp hết, không gói nào đòi phiên bản trái nhau. GitHub Actions, hai Docker image và lệnh cài trong README dùng chung file này. |
+| 5 | `evaluate.py` chỉ còn chấm validation. Tập test của Elliptic chỉ mở được qua các script có kiểm tra `configs/final.yaml`. |
+| 6 | Có test cho cả ba tình huống còn sót thư mục tạm, và cho trường hợp lần thay mới cũng hỏng: gói cũ vẫn còn nguyên. |
+| 8 | Đã xóa sáu file, không còn chỗ nào trỏ tới. |
+| 9 | Hai script đo tốc độ dùng chung `cpu_name`. |
+| 12 | Giấy phép MIT cho mã nguồn. README nói rõ dữ liệu theo điều khoản của bên phát hành. |
+
+- PyArrow, python-dateutil và MarkupSafe có hai phiên bản khác nhau giữa các job của PR #21. Chọn bản đã qua cả bộ test và bài huấn luyện lại E05.
+- Ba gói chỉ có trên Windows lấy theo `.venv` đang chạy được, vì log Linux không ghi.
+- Colab không dùng `constraints.txt`, vì máy ở đó có sẵn Torch GPU và phiên bản Python khác.
+- Chưa kiểm tra: cài sạch từ đầu trên một máy Windows bằng `constraints.txt`.
