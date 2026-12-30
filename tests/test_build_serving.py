@@ -160,3 +160,82 @@ def test_publish_restores_previous_bundle_if_rename_fails(tmp_path, monkeypatch)
         build_serving.publish(staged, destination)
     assert previous.read_text(encoding="utf-8") == "previous"
     assert not (tmp_path / ".serving-previous").exists()
+
+
+def test_publish_recovers_previous_bundle_when_destination_missing(tmp_path):
+    destination = tmp_path / "serving"
+    backup = tmp_path / ".serving-previous"
+    previous = backup / "serving"
+    previous.mkdir(parents=True)
+    (previous / "old").write_text("previous", encoding="utf-8")
+    staged = tmp_path / "staged"
+    staged.mkdir()
+    (staged / "new").write_text("current", encoding="utf-8")
+
+    build_serving.publish(staged, destination)
+
+    assert (destination / "new").read_text(encoding="utf-8") == "current"
+    assert not (destination / "old").exists()
+    assert not backup.exists()
+
+
+def test_publish_keeps_recovered_bundle_if_new_publish_fails(tmp_path, monkeypatch):
+    destination = tmp_path / "serving"
+    backup = tmp_path / ".serving-previous"
+    previous = backup / "serving"
+    previous.mkdir(parents=True)
+    (previous / "old").write_text("previous", encoding="utf-8")
+    staged = tmp_path / "staged"
+    staged.mkdir()
+    (staged / "new").write_text("current", encoding="utf-8")
+    rename = build_serving.Path.rename
+
+    def fail_publish(self, target):
+        if self == staged:
+            raise OSError("publish failed")
+        return rename(self, target)
+
+    monkeypatch.setattr(build_serving.Path, "rename", fail_publish)
+    with pytest.raises(OSError, match="publish failed"):
+        build_serving.publish(staged, destination)
+
+    assert (destination / "old").read_text(encoding="utf-8") == "previous"
+    assert not (destination / "new").exists()
+    assert not backup.exists()
+
+
+def test_publish_cleans_stale_backup_when_destination_exists(tmp_path):
+    destination = tmp_path / "serving"
+    destination.mkdir()
+    (destination / "existing").write_text("existing", encoding="utf-8")
+    backup = tmp_path / ".serving-previous"
+    previous = backup / "serving"
+    previous.mkdir(parents=True)
+    (previous / "stale").write_text("stale", encoding="utf-8")
+    staged = tmp_path / "staged"
+    staged.mkdir()
+    (staged / "new").write_text("current", encoding="utf-8")
+
+    build_serving.publish(staged, destination)
+
+    assert (destination / "new").read_text(encoding="utf-8") == "current"
+    assert not (destination / "existing").exists()
+    assert not (destination / "stale").exists()
+    assert not backup.exists()
+
+
+def test_publish_reuses_empty_backup_directory(tmp_path):
+    destination = tmp_path / "serving"
+    destination.mkdir()
+    (destination / "old").write_text("previous", encoding="utf-8")
+    backup = tmp_path / ".serving-previous"
+    backup.mkdir()
+    staged = tmp_path / "staged"
+    staged.mkdir()
+    (staged / "new").write_text("current", encoding="utf-8")
+
+    build_serving.publish(staged, destination)
+
+    assert (destination / "new").read_text(encoding="utf-8") == "current"
+    assert not (destination / "old").exists()
+    assert not backup.exists()

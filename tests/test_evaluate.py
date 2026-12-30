@@ -139,34 +139,19 @@ def _save_neural_artifact(
     return artifact
 
 
-def test_test_split_locked_before_reading_anything(tmp_path: Path) -> None:
-    # Empty directory with no configs, data, or models proves the lock triggers first.
-    with pytest.raises(SystemExit) as exc:
-        evaluate.main(["--split", "test"], root=tmp_path)
-    assert exc.value.code != 0
-    assert not (tmp_path / "reports").exists()
-
-
-def test_neural_test_split_locked_before_reading_anything(tmp_path: Path) -> None:
-    with pytest.raises(SystemExit) as exc:
-        evaluate.main(["--suite", "neural", "--split", "test"], root=tmp_path)
-    assert exc.value.code != 0
-    assert not (tmp_path / "reports").exists()
-
-
 def test_missing_models_raises_clear_error(tmp_path: Path) -> None:
     _write_synthetic_workspace(tmp_path)
     for path in (tmp_path / "models").glob("*.joblib"):
         path.unlink()
 
     with pytest.raises(FileNotFoundError, match="No model files"):
-        evaluate.main(["--split", "val"], root=tmp_path)
+        evaluate.main([], root=tmp_path)
 
 
 def test_evaluate_val_writes_three_csvs_with_exact_mean_and_std(tmp_path: Path) -> None:
     _write_synthetic_workspace(tmp_path)
 
-    evaluate.main(["--split", "val"], root=tmp_path)
+    evaluate.main([], root=tmp_path)
 
     runs = pd.read_csv(tmp_path / "reports/baseline_val_runs.csv")
     summary = pd.read_csv(tmp_path / "reports/baseline_val_summary.csv")
@@ -197,20 +182,6 @@ def test_evaluate_val_writes_three_csvs_with_exact_mean_and_std(tmp_path: Path) 
     assert by_step["illicit"].tolist() == [1, 1, 1, 1]
 
 
-def test_evaluate_test_split_runs_when_unlocked_on_synthetic_data(tmp_path: Path) -> None:
-    _write_synthetic_workspace(tmp_path)
-
-    evaluate.main(["--split", "test", "--unlock-test"], root=tmp_path)
-
-    runs = pd.read_csv(tmp_path / "reports/baseline_test_runs.csv")
-    by_step = pd.read_csv(tmp_path / "reports/baseline_test_by_step.csv")
-    assert len(runs) == 2
-    assert set(by_step["time_step"].tolist()) == {5, 6}
-    # Step 6 has 0 illicit samples -> metrics must be NaN.
-    step6 = by_step[by_step["time_step"] == 6]
-    assert step6["average_precision"].isna().all()
-
-
 def test_evaluate_neural_writes_three_csvs_and_matches_direct_score(tmp_path: Path) -> None:
     import torch
     from finguard.models.neural import score as neural_score
@@ -237,7 +208,7 @@ def test_evaluate_neural_writes_three_csvs_and_matches_direct_score(tmp_path: Pa
         epochs_run=55,
     )
 
-    evaluate.main(["--suite", "neural", "--split", "val"], root=tmp_path)
+    evaluate.main(["--suite", "neural"], root=tmp_path)
 
     runs = pd.read_csv(tmp_path / "reports/neural_val_runs.csv")
     summary = pd.read_csv(tmp_path / "reports/neural_val_summary.csv")
