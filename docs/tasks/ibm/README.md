@@ -31,7 +31,7 @@ Nguồn: [Altman et al. 2023](https://arxiv.org/abs/2306.16424), file `HI-Small_
 - **Chấm theo lô cuối ngày.** Điểm của giao dịch ngày `d` được dùng mọi giao dịch từ ngày `d − 2` đến hết ngày `d` (`window_days: 3`), không được dùng ngày sau `d`. Đặc trưng đồ thị của XGBoost và đồ thị của GNN dùng **cùng cửa sổ này**, nên hai bên có cùng lượng thông tin.
 - Cửa sổ của ngày validation và test được chạm vào các ngày trước đó, vì lúc vận hành đã có dữ liệu đó. Chỉ dùng đặc trưng, không bao giờ dùng nhãn của giao dịch trong cửa sổ.
 - **Không dùng số tài khoản hay mã ngân hàng làm đặc trưng**, giống paper.
-- AP trên validation dùng để early stopping và chọn mô hình. Ngưỡng là ngưỡng có F1 cao nhất trên validation. 5 seed như Elliptic.
+- AP trên validation dùng để early stopping mạng nơ-ron và chọn mô hình. XGBoost dừng sớm theo `aucpr` của nó, như ở Elliptic. Ngưỡng là ngưỡng có F1 cao nhất trên validation. 5 seed như Elliptic.
 - Metric như Elliptic, riêng `max_fpr` là 0,001 và `top_k` là 1000, vì tỷ lệ rửa tiền chỉ khoảng 0,1%.
 - Sáu cặp so sánh trong `configs/ibm_final.yaml` được chốt trước khi train. Mô hình được chọn sẽ điền sau khi có validation và commit **trước** khi chấm test. Test chỉ mở một lần.
 - Không tuning. `configs/ibm.yaml` chỉ được sửa `max_epochs` nếu bước đo thời gian trên Colab cho thấy cần, và phải sửa trước khi train chính thức.
@@ -63,7 +63,7 @@ Sắp theo `timestamp` rồi `tx_id`, chỉ gồm ngày 1–10, index 0..n−1.
 
 ### `data/processed/ibm/features.parquet` (B ghi, A đọc)
 
-`tx_id` và 58 cột `float32` theo đúng thứ tự `TX_FEATURES + GRAPH_FEATURES`, cùng thứ tự dòng với file trên. Tên cột lấy từ `finguard.ibm.columns`, không gõ lại.
+`tx_id`, `time_step` (cả hai int64) và 58 cột `float32` theo đúng thứ tự `TX_FEATURES + GRAPH_FEATURES`, cùng thứ tự dòng với file trên. `time_step` chỉ để lọc theo ngày khi đọc, không phải đặc trưng. Tên cột lấy từ `finguard.ibm.columns`, không gõ lại.
 
 ### `data/predictions/ibm/<split>/<id>.parquet` (A ghi, D đọc)
 
