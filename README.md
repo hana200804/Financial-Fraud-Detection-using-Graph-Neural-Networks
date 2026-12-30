@@ -84,8 +84,8 @@ Cần Python 3.12 trở lên, và Docker Compose cho dashboard. Chạy mọi l�
 python -m venv .venv
 $py = '.venv\Scripts\python.exe'
 # Với GPU NVIDIA tương thích CUDA 13, cài bản Torch CUDA trước dòng pip tiếp theo.
-# & $py -m pip install 'torch<2.15' --index-url https://download.pytorch.org/whl/cu130
-& $py -m pip install -e '.[dev]'
+# & $py -m pip install 'torch==2.14.1' --index-url https://download.pytorch.org/whl/cu130
+& $py -m pip install -c constraints.txt -e '.[dev]'
 & $py scripts/prepare_data.py
 ```
 
@@ -149,3 +149,7 @@ Dự án này kiểm chứng lại bằng một quy trình chung cho cả hai b�
 - [Báo cáo kỹ thuật](docs/report.md): phương pháp, bảng kết quả đầy đủ và nguồn của từng con số.
 - [Notebook phân tích](notebooks): dữ liệu, từng nhóm mô hình và kết quả trên tập test.
 - [Quá trình làm dự án](docs/tasks): yêu cầu và nghiệm thu từng giai đoạn.
+
+## Giấy phép
+
+Mã nguồn được phát hành theo [giấy phép MIT](LICENSE). Hai bộ dữ liệu Elliptic Bitcoin và IBM AML tuân theo điều khoản của bên phát hành và không nằm trong kho mã nguồn này.

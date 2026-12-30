@@ -72,7 +72,7 @@ log_run(run_name: str, params: dict, metrics: dict[str, float], tags: dict[str, 
 ## Quy tắc làm việc
 
 - Chỉ sửa file thuộc phần của mình. Thấy lỗi ở file của bên khác, hoặc thấy quy ước không hợp lý, thì hỏi Claude trước khi làm khác đi.
-- **Không chạy tác vụ nặng trên máy của người dùng.** Train, đánh giá, chạy test và notebook đều làm trên Google Colab bằng `colab/week2.sh`. Trên máy chỉ sửa file và kiểm tra cú pháp.
+- **Không chạy tác vụ nặng trên máy của người dùng.** Train, đánh giá, chạy test và notebook đều làm trên Google Colab bằng `colab/week2.sh` (đã xóa, thay bằng `colab/reproduce.ipynb`). Trên máy chỉ sửa file và kiểm tra cú pháp.
 - Dùng `.venv/Scripts/python.exe`. Không cài thêm package. Chạy notebook bằng `jupyter-execute`, vì Windows chặn một DLL của `nbconvert` trên máy này; không tìm cách vượt qua chính sách đó. Không `git commit`, không push.
 - Không đổi tham số trong `configs/` để kết quả đẹp hơn. Tuần này chưa tuning.
 - Code ngắn, theo phong cách của `src/finguard/data/`. Comment tiếng Anh, chỉ giải thích lý do. Không thêm tính năng ngoài đề bài.
