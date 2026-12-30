@@ -1,6 +1,6 @@
 <h1 align="center">FinGuard</h1>
 
-<p align="center"><b>Tìm giao dịch rửa tiền bằng học máy trên đồ thị, và kiểm chứng xem đồ thị có thật sự giúp ích.</b></p>
+<p align="center"><b>Phát hiện giao dịch rửa tiền bằng học máy, và kiểm chứng xem mạng nơ-ron đồ thị có thật sự giúp ích.</b></p>
 
 <p align="center">
   <a href="https://github.com/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/actions/workflows/tests.yml"><img alt="Trạng thái kiểm thử trên nhánh main" src="https://github.com/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/actions/workflows/tests.yml/badge.svg?branch=main"></a>
@@ -72,13 +72,13 @@ Nói cách khác, với mô hình được chọn:
 
 ### 1. GNN không thắng XGBoost
 
-GNN được so trong cặp đã chốt trước thấp hơn XGBoost 0,241 AP trên Elliptic (khoảng tin cậy 95% từ 0,211 đến 0,267) và 0,105 AP trên IBM AML (từ 0,082 đến 0,126). [So sánh Elliptic](reports/final_comparisons.csv) · [So sánh IBM AML](reports/ibm_test_comparisons.csv)
+Trong các cặp so sánh được chốt trước khi mở test, GNN thấp hơn XGBoost 0,241 AP trên Elliptic (khoảng tin cậy 95% từ 0,211 đến 0,267) và 0,105 AP trên IBM AML (từ 0,082 đến 0,126). [So sánh Elliptic](reports/final_comparisons.csv) · [So sánh IBM AML](reports/ibm_test_comparisons.csv)
 
 ### 2. Đồ thị có ích hay không tùy vào dữ liệu
 
 Trên IBM AML, thêm 16 đặc trưng tính từ mạng lưới giúp XGBoost **tăng AP từ 0,073 lên 0,497**. Trên Elliptic, thêm đặc trưng tổng hợp từ các giao dịch lân cận chưa cho XGBoost khác biệt rõ (+0,004, khoảng tin cậy chứa 0).
 
-Đồ thị cũng có điểm mù. Khoảng 39% giao dịch rửa tiền trong tập test của IBM AML không thuộc kiểu nào được mô tả, và cả ba mô hình trong hình gần như bỏ sót nhóm này.
+Vẫn còn một điểm mù. Khoảng 39% giao dịch rửa tiền trong tập test của IBM AML không thuộc kiểu nào được mô tả, và cả ba mô hình trong hình gần như bỏ sót nhóm này.
 
 ![Tỷ lệ phát hiện theo từng kiểu rửa tiền trên IBM AML. XGBoost có đặc trưng đồ thị dẫn đầu ở cả tám kiểu, nhưng cả ba mô hình bỏ sót nhóm không thuộc kiểu nào.](docs/figures/ibm_patterns.png)
 
@@ -90,7 +90,7 @@ Trên Elliptic, mọi mô hình gần như mất tác dụng từ bước thời
 
 ### 4. Ghép GNN với Random Forest dễ gây rò rỉ nhãn
 
-Khi hai mô hình học chung một tập nhãn, AP trên test giảm từ 0,048 đến 0,243 so với Random Forest học cùng dữ liệu. Khi mỗi mô hình học trên các bước thời gian riêng, mức giảm chỉ còn từ 0,006 đến 0,038. Cách ghép nào cũng không cải thiện AP. [So sánh theo cặp](reports/final_comparisons.csv)
+Khi hai mô hình học chung một tập nhãn, AP trên test giảm từ 0,048 đến 0,243 so với Random Forest học cùng dữ liệu. Khi mỗi mô hình học trên các bước thời gian riêng, mức giảm chỉ còn từ 0,006 đến 0,038 (mức 0,006 sát 0, chưa chắc chắn). Cách ghép nào cũng không cải thiện AP. [So sánh theo cặp](reports/final_comparisons.csv)
 
 ## Vì sao số liệu đáng tin?
 
