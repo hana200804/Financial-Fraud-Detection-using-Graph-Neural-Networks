@@ -141,6 +141,7 @@ Dự án này kiểm chứng lại bằng một quy trình chung cho cả hai b�
 
 - **Chưa chấm được giao dịch mới.** Đặc trưng của Elliptic đã bị ẩn danh, nên API và dashboard chỉ phục vụ giao dịch có sẵn trong bộ này.
 - **Còn điểm mù.** Khoảng 39% giao dịch rửa tiền trong tập test IBM AML không theo kiểu mẫu nào, và mọi mô hình gần như bỏ sót nhóm này.
+- **Chưa tinh chỉnh mô hình.** Mọi mô hình dùng tham số cố định, nên GNN thua XGBoost trong điều kiện thử nghiệm này, chưa phải trong mọi trường hợp.
 - **Dữ liệu chưa giống hẳn thực tế.** IBM AML là dữ liệu mô phỏng. Elliptic được bên phát hành chuẩn hóa trên cả giai đoạn test.
 
 ## Tìm hiểu thêm
