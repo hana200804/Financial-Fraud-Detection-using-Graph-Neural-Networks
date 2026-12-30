@@ -1,0 +1,53 @@
+raw_dir: data/raw/ibm
+processed_dir: data/processed/ibm
+
+# Statistics of HI-Small_Trans.csv; ibm_prepare.py fails if the download differs.
+expected:
+  transactions: 5078345
+  accounts: 515088
+  kept: 5077237  # Days 1 to 10
+
+# Inclusive days, day 1 = 2022-09-01. Close to the 60/20/20 split by time in Altman et al. 2023.
+# Days 11 to 18 hold 1,108 transactions in total and are dropped.
+split:
+  train: [1, 6]
+  val: [7, 8]
+  test: [9, 10]
+
+# Transactions are scored in a batch at the end of each day.
+# Graph features and message passing see that day and the days before it, up to this many in total.
+window_days: 3
+
+max_fpr: 0.001
+top_k: 1000
+
+params:
+  xgboost:
+    n_estimators: 1000
+    learning_rate: 0.05
+    max_depth: 6
+    subsample: 0.8
+    colsample_bytree: 0.8
+    eval_metric: aucpr
+    early_stopping_rounds: 50
+  # Shared by every neural model so that they differ only in message passing.
+  neural:
+    hidden: 64
+    layers: 2
+    dropout: 0.1
+    lr: 0.003
+    pos_weight: 6.0
+    max_epochs: 300
+    eval_every: 5
+    patience: 50
+
+experiments:
+  I01: {model: xgboost, features: tx}
+  I02: {model: xgboost, features: tx_graph}
+  I03: {model: mlp, features: tx}
+  I04: {model: gine, features: tx}
+  I05: {model: gine_bi, features: tx}
+  # Supplementary: without payment_format, which almost gives the label away in this simulation.
+  I01N: {model: xgboost, features: tx, payment_format: false}
+  I02N: {model: xgboost, features: tx_graph, payment_format: false}
+  I05N: {model: gine_bi, features: tx, payment_format: false}

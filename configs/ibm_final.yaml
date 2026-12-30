@@ -1,0 +1,13 @@
+# The comparisons were fixed before any model was trained.
+# selected: best mean validation AP among I01 to I05. It is committed before the test days are scored.
+selected: null
+
+comparisons:
+  - {name: Đặc trưng đồ thị cho XGBoost, a: I02, b: I01}
+  - {name: Message passing theo chiều dòng tiền, a: I04, b: I03}
+  - {name: Thêm chiều ngược, a: I05, b: I04}
+  - {name: GNN so với XGBoost có đặc trưng đồ thị, a: I05, b: I02}
+  - {name: Đặc trưng đồ thị khi bỏ payment_format, a: I02N, b: I01N}
+  - {name: GNN so với XGBoost khi bỏ payment_format, a: I05N, b: I02N}
+
+bootstrap: {samples: 500, seed: 42}
