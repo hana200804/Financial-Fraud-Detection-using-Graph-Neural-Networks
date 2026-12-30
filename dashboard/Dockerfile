@@ -8,10 +8,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir streamlit plotly networkx httpx \
+RUN --mount=type=bind,source=constraints.txt,target=/app/constraints.txt \
+    pip install --no-cache-dir -c constraints.txt streamlit plotly networkx httpx \
     && useradd --create-home --shell /bin/bash appuser
 
-COPY --chown=appuser:appuser app.py client.py charts.py ./
+COPY --chown=appuser:appuser dashboard/app.py dashboard/client.py dashboard/charts.py ./
 
 USER appuser
 

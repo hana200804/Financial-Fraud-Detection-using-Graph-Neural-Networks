@@ -7,6 +7,7 @@ on:
       - Dockerfile
       - .dockerignore
       - pyproject.toml
+      - constraints.txt
       - 'dashboard/**'
       - 'src/finguard/**'
       - '!src/finguard/ibm/**'
@@ -36,9 +37,11 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: pip install "torch<2.15" --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -e ".[dev]"
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
+      - run: pip install "torch==2.14.1" --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -c constraints.txt -e ".[dev]"
       - run: python scripts/prepare_data.py
       - run: python scripts/train_baselines.py --experiments E05
       - name: Re-evaluate the frozen model selection on test
