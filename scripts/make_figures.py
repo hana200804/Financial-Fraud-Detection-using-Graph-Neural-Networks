@@ -26,6 +26,16 @@ NAMES = {
     "E16/holdout": "RF + GraphSAGE (local), tách bước",
     "E17/in_sample": "RF + GCN (all), học chung nhãn", "E17/holdout": "RF + GCN (all), tách bước",
 }
+IBM_NAMES = {
+    "I01": "XGBoost, chỉ giao dịch",
+    "I02": "XGBoost + đặc trưng đồ thị, được chọn",
+    "I03": "MLP",
+    "I04": "GINE, theo dòng tiền",
+    "I05": "GINE hai chiều",
+    "I01N": "XGBoost, chỉ giao dịch, bỏ hình thức",
+    "I02N": "XGBoost + đặc trưng đồ thị, bỏ hình thức",
+    "I05N": "GINE hai chiều, bỏ hình thức",
+}
 SOURCES = (
     "baseline_val_summary",
     "neural_val_summary",
@@ -34,6 +44,9 @@ SOURCES = (
     "final_test_summary",
     "final_test_by_step",
     "final_comparisons",
+    "ibm_val_summary",
+    "ibm_test_summary",
+    "ibm_test_patterns",
 )
 
 
@@ -52,12 +65,7 @@ def save(fig, output, filename):
     plt.close(fig)
 
 
-def plot_test_ap(validation, test, output):
-    main_runs = validation.loc[~validation["experiment"].str.endswith(("T", "H"))].copy()
-    hybrid = main_runs["mode"].notna()
-    main_runs["run"] = main_runs["experiment"]
-    main_runs.loc[hybrid, "run"] += "/" + main_runs.loc[hybrid, "mode"]
-    points = main_runs.merge(test, on="run", suffixes=("_val", "_test"), validate="one_to_one")
+def plot_ap_dumbbell(points, names, title, source_filename, output, xlim=(0, 1.02)):
     points = points.sort_values("average_precision_mean_test", ascending=False)
     ranks = range(len(points))
     val_ap = points["average_precision_mean_val"]
@@ -68,11 +76,83 @@ def plot_test_ap(validation, test, output):
     ax.hlines(ranks, test_ap, val_ap, color="#b4bfcc", linewidth=1.4)
     ax.scatter(val_ap, ranks, color=BLUE, marker="o", label="Validation", zorder=3)
     ax.scatter(test_ap, ranks, color=ORANGE, marker="D", label="Test", zorder=3)
-    ax.set(yticks=ranks, yticklabels=points["run"].map(NAMES), xlabel="Average Precision (AP)", xlim=(0, 1.02))
+    ax.set(yticks=ranks, yticklabels=points["run"].map(names), xlabel="Average Precision (AP)", xlim=xlim)
     ax.invert_yaxis()
-    ax.set_title("AP trên validation và test", loc="left", pad=38)
+    ax.set_title(title, loc="left", pad=38)
     ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=2, frameon=False)
-    save(fig, output, "{baseline,neural,hybrid}_val_summary.csv · final_test_summary.csv")
+    save(fig, output, source_filename)
+
+
+def plot_test_ap(validation, test, output):
+    main_runs = validation.loc[~validation["experiment"].str.endswith(("T", "H"))].copy()
+    hybrid = main_runs["mode"].notna()
+    main_runs["run"] = main_runs["experiment"]
+    main_runs.loc[hybrid, "run"] += "/" + main_runs.loc[hybrid, "mode"]
+    points = main_runs.merge(test, on="run", suffixes=("_val", "_test"), validate="one_to_one")
+    plot_ap_dumbbell(
+        points,
+        NAMES,
+        "AP trên validation và test",
+        "{baseline,neural,hybrid}_val_summary.csv · final_test_summary.csv",
+        output,
+    )
+
+
+def plot_ibm_ap(validation, test, output):
+    points = validation.merge(test, on="run", suffixes=("_val", "_test"), validate="one_to_one")
+    max_ap = max(points["average_precision_mean_val"].max(), points["average_precision_mean_test"].max())
+    # Pad slightly below zero so runs near 0.01 (I01N) are not clipped against the left edge.
+    xlim = (-0.015, min(1.02, max(0.62, max_ap + 0.05)))
+    plot_ap_dumbbell(
+        points,
+        IBM_NAMES,
+        "Đồ thị tăng mạnh AP; XGBoost + đồ thị cao nhất",
+        "ibm_val_summary.csv · ibm_test_summary.csv",
+        output,
+        xlim=xlim,
+    )
+
+
+def plot_ibm_patterns(patterns, output):
+    models = (
+        ("I02", BLUE, "o", 4),
+        ("I05", ORANGE, "s", 3),
+        ("I01", GREEN, "^", 3),
+    )
+    subset = patterns.loc[patterns["run"].isin([run for run, *_ in models])]
+    recalls = subset.pivot(index="pattern", columns="run", values="recall")
+    counts = subset.groupby("pattern")["n"].first()
+    structured = recalls.drop(index="NONE", errors="ignore").sort_values("I02", ascending=False).index.tolist()
+    order = structured + (["NONE"] if "NONE" in recalls.index else [])
+    recalls = recalls.loc[order]
+    counts = counts.loc[order]
+    ranks = range(len(order))
+
+    labels = [
+        f"{'Không thuộc kiểu nào' if pat == 'NONE' else pat.capitalize()} (n = {int(counts[pat])})"
+        for pat in order
+    ]
+    fig, ax = plt.subplots(figsize=(9, 2.2 + 0.34 * len(order)), layout="constrained")
+    style_axis(ax, "x")
+    ax.hlines(ranks, recalls.min(axis=1), recalls.max(axis=1), color="#b4bfcc", linewidth=1.4, zorder=2)
+    for run, color, marker, zorder in models:
+        ax.scatter(
+            recalls[run], ranks, color=color, marker=marker, s=48, label=IBM_NAMES[run], zorder=zorder
+        )
+    if structured and "NONE" in recalls.index:
+        ax.axhline(len(structured) - 0.5, color="#cbd5e1", linestyle="--", linewidth=1.1, zorder=0)
+    ax.set(
+        yticks=ranks,
+        yticklabels=labels,
+        xlabel="Tỷ lệ giao dịch rửa tiền được phát hiện trên test (recall)",
+        xlim=(-0.02, 1.02),
+    )
+    ax.invert_yaxis()
+    ax.set_title("Cả ba mô hình gần như bỏ sót nhóm không thuộc kiểu nào", loc="left", pad=52)
+    ax.legend(
+        loc="lower left", bbox_to_anchor=(0, 1), ncols=2, frameon=False, fontsize=9.5, columnspacing=1.2
+    )
+    save(fig, output, "ibm_test_patterns.csv")
 
 
 def plot_drift(by_step, output):
@@ -177,6 +257,8 @@ def main(root: Path = ROOT) -> None:
         plot_drift(data["final_test_by_step"], output / "drift.png")
         plot_hybrid_leakage(data["final_comparisons"], output / "hybrid_leakage.png")
         plot_edge_ablation(data["ablation_val_summary"], output / "edge_ablation.png")
+        plot_ibm_ap(data["ibm_val_summary"], data["ibm_test_summary"], output / "ibm_ap.png")
+        plot_ibm_patterns(data["ibm_test_patterns"], output / "ibm_patterns.png")
 
 
 if __name__ == "__main__":
