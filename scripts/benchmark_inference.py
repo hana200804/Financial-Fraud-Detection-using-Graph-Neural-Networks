@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import platform
 from collections.abc import Sequence
 from pathlib import Path
 from time import perf_counter
@@ -14,26 +13,16 @@ from threadpoolctl import threadpool_limits
 from finguard.models.baselines import load_model
 
 if __package__:
+    from .benchmark_api import cpu_name
     from .evaluate import _predict_positive_proba
     from .predict_test import _induced_edges, _model_files, _read_nodes
 else:
+    from benchmark_api import cpu_name
     from evaluate import _predict_positive_proba
     from predict_test import _induced_edges, _model_files, _read_nodes
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = 42
-
-
-def _cpu_name() -> str:
-    try:
-        description = Path("/proc/cpuinfo").read_text(encoding="utf-8")
-    except OSError:
-        description = ""
-    for line in description.splitlines():
-        key, _, name = line.partition(":")
-        if key.strip() in {"model name", "Hardware"} and name.strip():
-            return name.strip()
-    return platform.processor() or platform.machine()
 
 
 def _set_threads(model, threads: int) -> None:
@@ -104,7 +93,7 @@ def main(
     step = val["time_step"].value_counts().sort_index().idxmax()
     snapshot = val.loc[val["time_step"].eq(step)]
     edges = _induced_edges(pd.read_parquet(processed / "edges.parquet"), snapshot)
-    cpu = _cpu_name()
+    cpu = cpu_name()
 
     import torch
 

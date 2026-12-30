@@ -108,8 +108,13 @@ def drift_report(reports: Path, transactions: pd.DataFrame, threshold: float, dr
 
 def publish(staged: Path, destination: Path) -> None:
     backup = destination.with_name(f".{destination.name}-previous")
-    backup.mkdir()
     previous = backup / destination.name
+    if previous.exists():  # An earlier run stopped midway.
+        if destination.exists():
+            shutil.rmtree(previous)
+        else:
+            previous.rename(destination)
+    backup.mkdir(exist_ok=True)
     try:
         if destination.exists():
             destination.rename(previous)

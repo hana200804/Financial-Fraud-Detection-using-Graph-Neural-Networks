@@ -68,31 +68,16 @@ def _load_and_score(
 
 
 def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> None:
-    parser = argparse.ArgumentParser(description="Evaluate saved baseline or neural models.")
+    parser = argparse.ArgumentParser(
+        description="Evaluate saved baseline or neural models on validation."
+    )
     parser.add_argument(
         "--suite",
         choices=("baseline", "neural"),
         default="baseline",
         help="Model suite to evaluate: baseline (*.joblib) or neural (*.pt).",
     )
-    parser.add_argument(
-        "--split",
-        choices=("val", "test"),
-        default="val",
-        help="Dataset split to evaluate (default: val).",
-    )
-    parser.add_argument(
-        "--unlock-test",
-        action="store_true",
-        help="Required flag to allow evaluation on the held-out test split.",
-    )
     args = parser.parse_args(argv)
-
-    # Guard the held-out test split before touching configs, data, or model files.
-    if args.split == "test" and not args.unlock_test:
-        parser.error(
-            "Evaluating on the test split is locked. Pass --unlock-test only when authorized."
-        )
 
     base = Path(root).resolve()
     data_cfg = yaml.safe_load((base / "configs/data.yaml").read_text(encoding="utf-8"))
@@ -112,7 +97,7 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
     nodes, edges = load_processed(base / data_cfg["processed_dir"], eval_cfg["split"])
-    split_nodes = nodes.loc[nodes["split"].eq(args.split)]
+    split_nodes = nodes.loc[nodes["split"].eq("val")]
     split_tx = set(split_nodes["tx_id"].tolist())
     split_edges = edges.loc[edges["src"].isin(split_tx) & edges["dst"].isin(split_tx)]
     labelled_nodes = split_nodes.loc[split_nodes["label"].isin([0, 1])]
@@ -153,10 +138,10 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> None:
         pd.concat(step_frames, ignore_index=True),
         keys,
         base / "reports",
-        f"{args.suite}_{args.split}",
+        f"{args.suite}_val",
     )
 
-    print(f"Evaluated {len(run_rows)} {args.suite} models on split='{args.split}':")
+    print(f"Evaluated {len(run_rows)} {args.suite} models on validation:")
     print(format_summary(summary_df, keys))
 
 
