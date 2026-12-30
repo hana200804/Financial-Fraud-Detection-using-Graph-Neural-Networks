@@ -52,8 +52,7 @@ class Scorer:
 
         model = self.artifact["model"]
         probabilities = model.predict_proba(nodes[self.columns])
-        positive = list(model.classes_).index(1) if hasattr(model, "classes_") else 1
-        return pd.Series(probabilities[:, positive], index=nodes.index, dtype="float64")
+        return pd.Series(probabilities[:, 1], index=nodes.index, dtype="float64")
 
 
 class Store:

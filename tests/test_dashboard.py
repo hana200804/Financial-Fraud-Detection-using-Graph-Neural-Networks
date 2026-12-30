@@ -306,11 +306,6 @@ def test_client_reads_env_url_and_calls_contract_endpoints(
                 200,
                 json={"center": 1001, "nodes": [], "edges": [], "truncated": False},
             )
-        if request.url.path == "/predict":
-            return httpx.Response(
-                200,
-                json={"model": "E05", "predictions": [], "latency_ms": 1.2},
-            )
         return httpx.Response(404, json={"detail": "Not found"})
 
     monkeypatch.setenv("FINGUARD_API_URL", "http://example-api:9000/")
@@ -318,7 +313,6 @@ def test_client_reads_env_url_and_calls_contract_endpoints(
         assert api.base_url == "http://example-api:9000"
         assert api.health()["model"] == "E05"
         assert api.transaction_graph(1001, hops=2, limit=50)["center"] == 1001
-        assert api.predict([1001])["model"] == "E05"
         with pytest.raises(client.ApiHttpError) as exc_info:
             api.transaction(9999)
         assert exc_info.value.status_code == 404

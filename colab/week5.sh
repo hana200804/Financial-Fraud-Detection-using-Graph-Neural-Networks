@@ -37,7 +37,10 @@ echo "== Inference cost on validation"
 python scripts/benchmark_inference.py | tee logs/benchmark.txt
 
 echo "== Open the test split"
-git diff --quiet HEAD -- configs/final.yaml
+git diff --quiet HEAD -- configs/final.yaml || {
+    echo "ERROR: configs/final.yaml differs from git HEAD" >&2
+    exit 1
+}
 git log -1 --format='final.yaml frozen in %h at %cI' -- configs/final.yaml | tee logs/frozen.txt
 python scripts/predict_test.py --unlock-test | tee logs/predict_test.txt
 python scripts/analyze_final.py --unlock-test | tee logs/analyze_final.txt

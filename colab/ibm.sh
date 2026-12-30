@@ -19,7 +19,10 @@ train)
     python -u scripts/ibm_evaluate.py --split val | tee logs/ibm_evaluate_val.txt
     ;;
 test)
-    git diff --quiet HEAD -- configs/ibm.yaml configs/ibm_final.yaml
+    git diff --quiet HEAD -- configs/ibm.yaml configs/ibm_final.yaml || {
+        echo "ERROR: configs/ibm.yaml or configs/ibm_final.yaml differs from git HEAD" >&2
+        exit 1
+    }
     git log -1 --format='ibm_final.yaml frozen in %h at %cI' -- configs/ibm_final.yaml | tee logs/ibm_frozen.txt
     echo "== Test"
     python -u scripts/ibm_predict.py --split test --unlock-test | tee logs/ibm_predict_test.txt
