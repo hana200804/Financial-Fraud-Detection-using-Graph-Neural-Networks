@@ -45,25 +45,53 @@ def report_root(tmp_path):
             ]
             for run, control in zip(["E15", "E16", "E17"], controls)
         ]),
+        "ibm_val_summary": pd.DataFrame({
+            "run": ["I01", "I01N", "I02", "I02N", "I03", "I04", "I05", "I05N"],
+            "average_precision_mean": [0.07, 0.01, 0.56, 0.46, 0.05, 0.37, 0.45, 0.33],
+        }),
+        "ibm_test_summary": pd.DataFrame({
+            "run": ["I01", "I01N", "I02", "I02N", "I03", "I04", "I05", "I05N"],
+            "average_precision_mean": [0.07, 0.01, 0.50, 0.37, 0.05, 0.31, 0.39, 0.26],
+        }),
+        "ibm_test_patterns": pd.DataFrame([
+            {"run": run, "pattern": pattern, "n": n, "recall": recall}
+            for pattern, n, scores in [
+                ("FAN-OUT", 65, {"I01": 0.38, "I02": 0.91, "I05": 0.83}),
+                ("CYCLE", 55, {"I01": 0.32, "I02": 0.57, "I05": 0.38}),
+                ("NONE", 371, {"I01": 0.005, "I02": 0.015, "I05": 0.011}),
+            ]
+            for run, recall in scores.items()
+        ]),
     }
     for name, rows in tables.items():
         rows.to_csv(reports / f"{name}.csv", index=False)
     return tmp_path
 
 
-def test_make_figures_writes_four_pngs(report_root):
+def test_make_figures_writes_six_pngs(report_root):
     main(root=report_root)
 
     pngs = {path.name: path for path in (report_root / "docs/figures").glob("*.png")}
-    assert pngs.keys() == {"test_ap.png", "drift.png", "hybrid_leakage.png", "edge_ablation.png"}
+    assert pngs.keys() == {
+        "test_ap.png",
+        "drift.png",
+        "hybrid_leakage.png",
+        "edge_ablation.png",
+        "ibm_ap.png",
+        "ibm_patterns.png",
+    }
     for path in pngs.values():
         assert path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
-def test_make_figures_names_missing_csv(report_root):
-    missing = report_root / "reports" / "final_comparisons.csv"
+@pytest.mark.parametrize(
+    "filename",
+    ["final_comparisons.csv", "ibm_val_summary.csv", "ibm_test_summary.csv", "ibm_test_patterns.csv"],
+)
+def test_make_figures_names_missing_csv(report_root, filename):
+    missing = report_root / "reports" / filename
     missing.unlink()
 
-    with pytest.raises(FileNotFoundError, match=r"final_comparisons\.csv"):
+    with pytest.raises(FileNotFoundError, match=filename.replace(".", r"\.")):
         main(root=report_root)
     assert not (report_root / "docs/figures").exists()
