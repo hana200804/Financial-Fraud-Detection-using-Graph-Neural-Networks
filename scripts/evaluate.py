@@ -20,16 +20,8 @@ NEURAL_EXTRA_COLUMNS = ["best_epoch", "epochs_run"]
 
 
 def _predict_positive_proba(model, features: pd.DataFrame) -> np.ndarray:
-    proba = model.predict_proba(features)
-    if hasattr(model, "classes_"):
-        matches = np.where(np.asarray(model.classes_) == 1)[0]
-        if matches.size == 0:
-            raise ValueError("Model classes_ does not contain positive class 1")
-        pos_idx = int(matches[0])
-    else:
-        pos_idx = 1
     # Cast to float64 so float32 model outputs match saved threshold comparisons.
-    return np.asarray(proba[:, pos_idx], dtype=np.float64)
+    return np.asarray(model.predict_proba(features)[:, 1], dtype=np.float64)
 
 
 def _load_and_score(
