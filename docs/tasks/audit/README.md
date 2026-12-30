@@ -1,6 +1,6 @@
 # Sửa lỗi sau đợt review toàn bộ dự án
 
-Đợt review ngày 30/12/2026 tìm ra 12 điểm. Đợt 1 sửa 6 điểm ([PR #21](https://github.com/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/pull/21)), đợt 2 sửa 6 điểm còn lại. Không điểm nào đụng tới mô hình hay kết quả.
+Đợt review ngày 30/12/2026 tìm ra 12 điểm. Đợt 1 sửa 6 điểm ([PR #21](https://github.com/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/pull/21)), đợt 2 sửa 6 điểm còn lại ([PR #22](https://github.com/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/pull/22)), đợt 3 xử lý các điểm nhỏ mà bản review chỉ nhắc tới. Không điểm nào đụng tới mô hình hay kết quả.
 
 ## Đợt 1
 
@@ -27,7 +27,13 @@
 | 9 | Hai hàm lấy tên CPU gần giống nhau | Gemini | [gemini-cleanup.md](gemini-cleanup.md) |
 | | Chia việc, duyệt, ghép nhánh, mở PR, nghiệm thu | Claude | (file này) |
 
-## Quy ước chung cho cả hai đợt
+## Đợt 3
+
+Gemini làm cả đợt này, đề bài ở [gemini-polish.md](gemini-polish.md): chạy bộ test trên Windows, xóa một hàm không ai dùng, bỏ hai chỗ tự dò lớp dương, và cho hai script Colab nói rõ lý do khi dừng.
+
+Một điểm nhỏ giữ nguyên: `colab/week5.sh` có đoạn so kết quả giống `compare_reports.py`. Đó là quy trình gốc trước khi mở tập test, báo cáo có dẫn tới, nên không sửa.
+
+## Quy ước chung cho cả ba đợt
 
 **Không đổi:** mô hình, ngưỡng, lựa chọn mô hình, các phép so sánh, mọi file trong `reports/`, `configs/` và `notebooks/`. Cả hai tập test đã mở nên kết quả giữ nguyên như đã công bố.
 
@@ -40,7 +46,7 @@
 
 Ý chính: PSI ở bước 41 cao hơn bước 43, nhưng bước 41 mô hình vẫn tốt còn bước 43 thì hỏng. Kết luận "PSI không báo trước cú sụp" không đổi, chỉ đổi bằng chứng.
 
-**Chia file.** Không ai sửa file của người kia. Đợt 2 ghi danh sách ngay trong từng đề bài, đợt 1 chia như sau:
+**Chia file.** Không ai sửa file của người kia. Đợt 2 và đợt 3 ghi danh sách ngay trong từng đề bài, đợt 1 chia như sau:
 
 - Codex: `README.md`, `docs/report.md`, `.github/workflows/full-data.yml`.
 - Gemini: `dashboard/app.py`, `dashboard/charts.py`, `dashboard/README.md`, `tests/test_dashboard.py`.
