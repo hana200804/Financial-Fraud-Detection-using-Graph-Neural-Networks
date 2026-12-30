@@ -5,10 +5,22 @@ on:
     paths:
       - compose.yaml
       - Dockerfile
+      - .dockerignore
+      - pyproject.toml
       - 'dashboard/**'
-      - 'src/finguard/api/**'
+      - 'src/finguard/**'
+      - '!src/finguard/ibm/**'
+      - 'configs/**'
+      - '!configs/ibm*.yaml'
+      - scripts/prepare_data.py
+      - scripts/train_baselines.py
+      - scripts/predict_test.py
+      - scripts/evaluate.py
       - scripts/build_serving.py
       - 'scripts/check_*.py'
+      - 'reports/final_*.csv'
+      - 'reports/*_val_summary.csv'
+      - '!reports/ibm_*.csv'
       - .github/workflows/full-data.yml
 permissions:
   contents: read
