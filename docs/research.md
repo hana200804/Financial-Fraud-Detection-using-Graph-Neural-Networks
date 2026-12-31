@@ -1,5 +1,7 @@
 # FinGuard · Xếp hàng điều tra theo thời gian
 
+Với 100 lượt mở mỗi ngày, dùng lịch sử giúp tìm ít nhất gấp đôi số vụ trên cả hai bộ mô phỏng. Các GNN đã thử và mô hình phụ dành cho giao dịch ngoài các vụ được mô tả đều chưa đạt tiêu chí cải thiện. Trên tập giữ kín, ba giả thuyết không đạt và hiệu số vụ khi cập nhật bằng đủ nhãn đảo chiều.
+
 ## 1. Bài toán và câu hỏi
 
 Nếu chuyên viên chống rửa tiền chỉ mở được 100 giao dịch mỗi ngày, cách xếp hàng nào giúp họ tìm ra nhiều vụ khác nhau nhất?
@@ -105,6 +107,8 @@ Trên Elliptic, với E05 và 100 lượt mở mỗi bước, hàng đợi chỉ
 
 Lịch sử có sẵn ở phút chấm giúp tìm gấp đôi số vụ so với chỉ dùng thông tin của giao dịch. So với chấm cuối ngày, hiệu số quan sát chỉ là −0,2 vụ. KTC tương đối trải từ −7,3% đến +7,4%, nên số liệu còn phù hợp với cả một mức giảm lẫn một mức tăng đáng kể. [So sánh R1](../reports/research_r1_comparisons.csv)
 
+Trên LI-Small, mức giảm quan sát khi chấm từng phút vượt giới hạn đã khóa. [Kết quả R6](#r6-kiểm-chứng-trên-li-small)
+
 Ngày 9 cho thấy chênh lệch AP có thể lớn dù số vụ tìm được khá sát nhau. AP của `minute` thấp hơn `day_end` ở cả 5 seed, trung bình 0,336 so với 0,470. Số vụ tìm được trong ngày khá sát nhau, 50,6 và 52,8. Bảng đếm riêng từng ngày, nên vụ xuất hiện ở nhiều ngày có thể góp vào nhiều hàng. [R1 theo ngày](../reports/research_r1_daily.csv)
 
 | Ngày | Vụ với `tx` | Vụ với `minute` | Vụ với `day_end` |
@@ -123,6 +127,8 @@ Ngày 9 cho thấy chênh lệch AP có thể lớn dù số vụ tìm được 
 
 `cap` mức 1 áp trần theo từng ngày. Phương án này đứng đầu theo số vụ trên cả kỳ (173,8 so với 147,6 khi xếp theo điểm) và trên ngày xác nhận (93,8 so với 76,0). Đây là quan sát sau khi xem kết quả HI-Small và là phương án đem sang R6. Với phương án đã chọn `cap_memory` mức 1, trên ngày xác nhận, hiệu đổi dấu ở ngân sách 200 và 500 lượt mở, lần lượt là −21,0 và −42,2 vụ. [Các cách chọn hàng đợi](../reports/research_r2_policies.csv) · [So sánh R2](../reports/research_r2_comparisons.csv)
 
+Trần theo từng ngày tăng ít vụ hơn khi thử trên LI-Small và chưa đạt tiêu chí tốt hơn. [Kết quả R6](#r6-kiểm-chứng-trên-li-small)
+
 ![Số vụ theo chính sách và mức trần trong hai ngày xác nhận R2.](figures/research_policies.png)
 
 ### R3. Lượt mở dành cho nhóm bị bỏ sót
@@ -132,6 +138,8 @@ Tỷ lệ được chọn là 5%. Trong các ngày xác nhận, số `NONE` tăn
 ![Hai chỉ số của R3 trên ngày xác nhận. Số vụ giảm khi dành thêm lượt cho mô hình phụ.](figures/research_blindspot.png)
 
 Bỏ hình thức thanh toán làm số vụ giảm 1,2 (−0,8%) ở mức ngân sách chính. KTC trong bảng vẫn cho phép mức giảm lớn hơn ước tính này. AP trung bình giảm từ 0,482 xuống 0,345. Hình thức thanh toán ảnh hưởng rõ hơn đến AP so với số vụ chạm được trong hàng đợi. [So sánh hình thức thanh toán](../reports/research_format_comparisons.csv) · [AP từng ngày](../reports/research_format_daily.csv)
+
+Trên LI-Small, bỏ hình thức thanh toán làm giảm rõ số vụ tìm được. [Kết quả R6](#r6-kiểm-chứng-trên-li-small)
 
 ### R4. Giá trị của mạng nơ-ron đồ thị
 
@@ -158,6 +166,8 @@ Với nhãn trễ một ngày, mức tăng số vụ ở ngân sách chính là 
 
 `full` tìm ít hơn `frozen` 13,0 vụ ở K = 100. Ở K = 500, `full` tìm thêm 11,2 vụ với KTC 95% từ +3,8 đến +18,6, nhưng mức tăng 4,6% vẫn dưới ngưỡng của giao thức. Giá trị của việc cập nhật trong phép thử này phụ thuộc vào số lượt mở. [So sánh R5](../reports/research_r5_comparisons.csv)
 
+Trên LI-Small, ở cùng ngân sách chính, cập nhật bằng đủ nhãn tìm nhiều vụ hơn mô hình giữ nguyên. [Kết quả R6](#r6-kiểm-chứng-trên-li-small)
+
 **Vì sao AP có thể tăng trong khi tìm ít vụ hơn?** Ở K = 100, cả `blend` và `full` có AP cao hơn đối chứng và mở nhiều giao dịch thuộc cùng một vụ hơn. Bảng tính số giao dịch rửa tiền có mã vụ chia cho số vụ khác nhau. Cột cuối lấy tổng số vụ đếm riêng từng ngày trừ số vụ khác nhau của cả kỳ, để đếm lượt gặp lại một vụ đã thấy ở ngày trước đó. [R4 theo seed](../reports/research_r4_runs.csv) · [R4 theo ngày](../reports/research_r4_daily.csv) · [R5 theo seed](../reports/research_r5_runs.csv) · [R5 theo ngày](../reports/research_r5_daily.csv)
 
 | Hàng đợi | AP trung bình | Giao dịch có mã vụ trên mỗi vụ | Lượt gặp lại vụ qua các ngày |
@@ -171,14 +181,51 @@ Số lượt gặp lại qua các ngày gần như giữ nguyên trong từng c�
 
 ### R6. Kiểm chứng trên LI-Small
 
-Đang chờ kết quả
+Nhật ký chuẩn bị ghi nhận 6.923.826 giao dịch được giữ lại trên LI-Small. Trong ngày 6–10 có 84 vụ và 1.818 giao dịch rửa tiền, trong đó 1.296 thuộc nhóm `NONE`. Cùng kỳ trên HI-Small có 276 vụ và 2.523 giao dịch rửa tiền, trong đó 960 thuộc nhóm `NONE`. [Tổng số trên LI-Small](../reports/research_final_r1_runs.csv) · [Tổng số trên HI-Small](../reports/research_r1_runs.csv)
+
+Giao thức và cấu hình được khóa ở commit `9c02ab7` lúc 18:25 ngày 31/12/2026, trước khi tải LI-Small. Cả năm ngày 6–10 đều dùng để kiểm chứng, với 100 lượt mở mỗi ngày và 5 seed. Lần bấm chạy đầu trên Colab dùng mã cũ và dừng vì lỗi `Unknown stage: final` trước khi tải dữ liệu, nên chỉ sửa lệnh chuyển sang phiên bản mã đã khóa rồi chạy lại với cùng cấu hình. [Giao thức R6](tasks/research/README.md) · [Cấu hình cuối](../configs/research_final.yaml)
+
+Các số trong bảng là trung bình qua seed. Mỗi cặp ghi phương án thử trước, đối chứng sau. Hiệu và KTC 95% tính theo số vụ, riêng G4 tính theo số giao dịch `NONE`. Ở HI-Small, G3 là quan sát trên cả kỳ và G4 lấy hai ngày xác nhận.
+
+| Giả thuyết và điều kiện đã khóa | HI-Small | LI-Small, hiệu [KTC 95%] | Đạt điều kiện? |
+| --- | --- | --- | --- |
+| G1 · `minute` tốt hơn `tx` theo giao thức | 147,6 / 73,8 vụ | 57,6 / 26,4 vụ. +31,2 [+23,2 đến +39,6] | Đạt cả ba điều kiện |
+| G2 · `minute` giảm tối đa 5% số vụ so với `day_end` | 147,6 / 147,8 vụ | 57,6 / 62,0 vụ. −4,4 [−11,0 đến +1,6] | Không đạt. Ước tính giảm 7,1%, KTC chứa 0 |
+| G3 · Trần một lượt mỗi tài khoản trong ngày tốt hơn xếp theo điểm | 173,8 / 147,6 vụ | 58,6 / 57,6 vụ. +1,0 [−0,2 đến +2,2] | Không đạt. Tăng 1,7%, KTC chứa 0 |
+| G4 · Dành 5% lượt mở cho mô hình phụ chưa đạt tiêu chí tăng phát hiện `NONE` | 0,4 / 0,0 `NONE`, 74,0 / 76,0 vụ | 7,4 / 7,6 `NONE`, 57,0 / 57,6 vụ. −0,2 `NONE` [−0,6 đến 0,0] | Đạt. Số `NONE` tìm được giảm |
+| G5 · `gnn` và `blend` đều chưa tốt hơn `minute` theo giao thức | `gnn` 133,6 / 147,6 vụ. `blend` 136,2 / 147,6 vụ | `gnn` 51,0 / 57,6 vụ. −6,6 [−14,4 đến +1,2]. `blend` 56,0 / 57,6 vụ. −1,6 [−7,4 đến +3,4] | Đạt ở cả hai cặp |
+| G6 · `full` chưa tốt hơn `frozen` theo giao thức | 149,2 / 162,2 vụ | 56,0 / 50,2 vụ. +5,8 [+1,2 đến +10,4] | Đạt theo quy tắc vì `NONE` giảm. Hiệu số vụ đảo chiều |
+| G7 · Bỏ hình thức thanh toán làm giảm tối đa 5% số vụ | 146,4 / 147,6 vụ | 41,4 / 57,6 vụ. −16,2 [−22,8 đến −10,6] | Không đạt. Giảm 28,1% |
+
+[Kết quả G1–G2](../reports/research_final_r1_comparisons.csv) · [G3](../reports/research_final_r2_comparisons.csv) · [G4](../reports/research_final_r3_comparisons.csv) · [G5](../reports/research_final_r4_comparisons.csv) · [G6](../reports/research_final_r5_comparisons.csv) · [G7](../reports/research_final_format_comparisons.csv)
+
+Hai hàng R2 trong hình dùng hai cách xếp đã chọn ở từng giai đoạn. Hàng G3 trong bảng trên đối chiếu cùng cách đặt trần theo ngày trên cả hai bộ.
+
+![Chênh lệch tương đối về số vụ trên HI-Small và LI-Small, kèm khoảng tin cậy.](figures/research_final.png)
+
+**G6 và G7.** Trên LI-Small, `full` tìm được nhiều vụ hơn `frozen`. Mức tăng vượt ngưỡng và KTC của hiệu số vụ hoàn toàn dương. Điều kiện duy nhất `full` không đạt là giữ số `NONE` tìm được, từ 10,0 xuống 7,6. Vì vậy điều kiện đã khóa của G6 đạt về mặt hình thức, còn nhận xét trên HI-Small rằng cập nhật bằng đủ nhãn tìm ít vụ hơn đã đảo chiều. Với G7, hình thức thanh toán giúp tìm được nhiều vụ hơn trên LI-Small. Mức thay đổi nhỏ khi bỏ đặc trưng này ở R3 chỉ quan sát thấy trên HI-Small. [Cập nhật nhãn](../reports/research_final_r5_comparisons.csv) · [Hình thức thanh toán](../reports/research_final_format_comparisons.csv)
+
+**AP và ngân sách.** Xu hướng AP cao hơn nhưng tìm ít vụ hơn chỉ lặp lại một phần. Trên LI-Small, AP trung bình của `blend` là 0,174 so với 0,159 của `minute`. Ở K = 100, số vụ của `blend` thấp hơn một chút và KTC chứa 0. Ở K = 50, mức hụt là 7,2 vụ, KTC từ −13,2 đến −1,4. Với `full`, AP cũng tăng (0,162 so với 0,105 của `frozen`) và số vụ tăng ở K = 100. [Hiệu số vụ R4](../reports/research_final_r4_comparisons.csv) · [AP của R4](../reports/research_final_r4_daily.csv) · [Hiệu số vụ R5](../reports/research_final_r5_comparisons.csv) · [AP của R5](../reports/research_final_r5_daily.csv)
+
+Một phỏng đoán sau khi xem kết quả là cùng 100 lượt mở mỗi ngày, ngân sách tương đối lớn hơn trên LI-Small vì có 84 vụ so với 276 trên HI-Small. Trên HI-Small, `full` cũng vượt `frozen` về số vụ khi K = 500. Trên LI-Small ở K = 20, `full` tìm ít hơn 2,6 vụ, KTC từ −7,2 đến +1,8. Cần kiểm tra trực tiếp vai trò của ngân sách tương đối. [Độ nhạy trên HI-Small](../reports/research_r5_comparisons.csv) · [Độ nhạy trên LI-Small](../reports/research_final_r5_comparisons.csv)
 
 ## 5. Hạn chế
 
 - HI-Small là dữ liệu mô phỏng và đã được xem ở v1. Phân tích dùng mười ngày dữ liệu. Trong khoảng này không quan sát thấy cú sụp như trên Elliptic.
+- LI-Small do cùng bộ sinh dữ liệu với HI-Small tạo ra. Đây chưa phải kiểm chứng trên dữ liệu ngân hàng thật. LI-Small chỉ có 84 vụ trong kỳ chấm nên KTC của nhiều phép so còn rộng so với mức chênh lệch quan sát.
 - Bootstrap ghép cặp giữ nguyên các ngày chấm. KTC chỉ phản ánh việc lấy mẫu lại vụ hoặc giao dịch `NONE` trong kỳ đã quan sát. Biến động giữa các ngày cần đọc từ bảng theo ngày.
 - Một vụ được tính khi mở được ít nhất một giao dịch của vụ. Chỉ số này chưa đo khả năng điều tra viên dựng lại cả vụ.
-- Có nhiều phép so và KTC chưa hiệu chỉnh cho việc so nhiều lần. Các quan sát sau khi xem kết quả HI-Small, như `cap` mức 1, cần được kiểm chứng trên tập giữ kín.
+- Có nhiều phép so và KTC chưa hiệu chỉnh cho việc so nhiều lần. Kết quả HI-Small của `cap` mức 1 là quan sát sau khi xem số liệu.
 - Phần hàng đợi Elliptic chỉ dùng E05. E02 được loại vì AP theo từng bước khi huấn luyện lại trên máy khác lệch so với kết quả v1. [Ghi chú về hàng đợi Elliptic](tasks/research/gemini-queue.md)
 
 ## 6. Kết luận
+
+**Điều lặp lại trên cả hai bộ.** Với 100 lượt mở mỗi ngày, hàng đợi theo điểm XGBoost có lịch sử từng phút tìm ít nhất gấp đôi số vụ so với chấm chỉ bằng thông tin của giao dịch. Đây là cách xếp hàng có bằng chứng nhất quán nhất trong các phép so đã khóa. GNN đã thử và cách ghép điểm chưa đạt tiêu chí tốt hơn XGBoost. Dành 5% lượt mở cho mô hình phụ vẫn chưa giải được điểm mù `NONE`.
+
+**Điều phụ thuộc bộ dữ liệu.** Trên HI-Small, số vụ khi chấm từng phút gần với chấm cuối ngày, bỏ hình thức thanh toán ít ảnh hưởng đến số vụ và trần theo tài khoản cho kết quả thăm dò khả quan. Trên LI-Small, cả ba nhận xét đó đều không đạt điều kiện đã khóa. Cập nhật bằng đủ nhãn tìm ít vụ hơn mô hình giữ nguyên trên HI-Small và nhiều vụ hơn trên LI-Small, cùng ở ngân sách chính. Giữ kín LI-Small giúp thấy rằng ba trong bảy giả thuyết không đạt và hướng chênh lệch số vụ của một giả thuyết khác đã đảo chiều.
+
+**Điều chưa biết.** Kết quả trên hai bộ mô phỏng chưa cho biết hàng đợi sẽ hoạt động ra sao với dữ liệu ngân hàng thật, điều tra viên có dựng được cả vụ sau lượt mở hay mức ngân sách tương đối có giải thích sự đảo chiều khi cập nhật mô hình.
+
+- Giữ XGBoost có lịch sử từng phút làm đối chứng và kiểm tra cách cập nhật nhãn ở nhiều mức ngân sách, đo đồng thời số vụ và số giao dịch `NONE`.
+- Phân tích các giao dịch `NONE` bị bỏ sót trước khi thử mô hình phụ khác. Chọn tỷ lệ lượt mở trên tập phát triển rồi xác nhận trên tập giữ kín.
+- Kiểm chứng trên dữ liệu ngân hàng độc lập có nhãn vụ và đo xem điều tra viên dựng lại được bao nhiêu vụ.
