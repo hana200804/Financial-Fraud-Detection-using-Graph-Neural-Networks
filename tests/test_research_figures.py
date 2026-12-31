@@ -96,6 +96,7 @@ def _populate_li(reports):
 
     pd.DataFrame([
         _comp_row("cap:m=2", "transaction", 100, 168, 155, 4, 22, True, period="all"),
+        _comp_row("cap:m=1", "transaction", 100, 170, 155, 5, 25, True, period="all"),  # Not in HI-Small
         _comp_row("cap:m=2", "transaction", 100, 50, 100, -60, -40, False, period="confirm"),
     ]).to_csv(reports / "research_final_r2_comparisons.csv", index=False)
 

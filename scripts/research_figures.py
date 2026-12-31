@@ -91,7 +91,10 @@ def plot_budget(runs: pd.DataFrame, ks: list[int], output: Path) -> None:
 def plot_comparisons(primary: pd.DataFrame, output: Path, title: str, source_filename: str,
                      secondary: pd.DataFrame | None = None, skipped: list[str] = ()) -> None:
     keys = ["group", "group_label", "a", "b", "label"]
-    data = primary.merge(secondary, on=keys, suffixes=("_hi", "_li")) if secondary is not None else primary.copy()
+    data = primary
+    if secondary is not None:  # A pair measured on one dataset only still gets its own bar
+        data = pd.concat([primary, secondary])[keys].drop_duplicates().merge(primary, on=keys, how="left")
+        data = data.merge(secondary, on=keys, how="left", suffixes=("_hi", "_li"))
     if data.empty:
         return
     two, step = secondary is not None, 1.25 if secondary is not None else 1.0
@@ -119,6 +122,8 @@ def plot_comparisons(primary: pd.DataFrame, output: Path, title: str, source_fil
     xs = [0.0, 5.0]
     for pos, row in rows:
         for suf, dy, color, marker in specs:
+            if pd.isna(row[f"pct{suf}"]):
+                continue
             lo, hi, val, ok = float(row[f"low_pct{suf}"]), float(row[f"high_pct{suf}"]), float(row[f"pct{suf}"]), bool(row[f"better{suf}"])
             xs.extend((lo, hi, val))
             ax.hlines(pos + dy, lo, hi, color=color, linewidth=2, zorder=2)
