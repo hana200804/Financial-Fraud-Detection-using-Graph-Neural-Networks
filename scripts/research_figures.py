@@ -10,7 +10,7 @@ import yaml
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from matplotlib.ticker import FuncFormatter, NullLocator
+from matplotlib.ticker import FuncFormatter, MaxNLocator, NullLocator
 
 if __package__:
     from .make_figures import BLUE, GRAY, GREEN, INK, ORANGE, STYLE, save, style_axis
@@ -131,6 +131,7 @@ def plot_comparisons(primary: pd.DataFrame, output: Path, title: str, source_fil
             ax_r.text(0.0, pos + dy, f"{row[f'attempts_a{suf}']:.0f} so với {row[f'attempts_b{suf}']:.0f}", color=color if two else INK, fontsize=9, va="center")
     span = max(max(xs) - min(xs), 10.0)
     ax.set(yticks=[p for p, _ in rows], yticklabels=[r["label"] for _, r in rows], xlim=(min(xs) - 0.08 * span, max(xs) + 0.08 * span), ylim=(y - 0.35, -0.65))
+    ax.xaxis.set_major_locator(MaxNLocator(6))
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: "0%" if abs(v) < 1e-9 else f"{v:+.0f}%"))
     note = f"\nGhi chú: bỏ cặp có đối chứng bằng 0 ({'; '.join(dict.fromkeys(skipped))})." if skipped else ""
     ax.set_xlabel(f"Chênh lệch tương đối số vụ so với đối chứng (%, KTC 95%){note}")
@@ -140,8 +141,8 @@ def plot_comparisons(primary: pd.DataFrame, output: Path, title: str, source_fil
                       markerfacecolor="white" if hollow else color, markeredgewidth=1.5, label=label)
 
     handles = ([dot(BLUE, "o", "HI-Small"), dot(ORANGE, "D", "LI-Small"), dot(INK, "o", "Chấm đặc: tốt hơn"),
-                dot(INK, "o", "Chấm rỗng: chưa đủ bằng chứng", True)] if two else
-               [dot(BLUE, "o", "Đạt điều kiện tốt hơn"), dot(BLUE, "o", "Chưa đủ bằng chứng", True)]) + [Line2D([], [], color=GRAY, linestyle="--", linewidth=1.1, label="Ngưỡng +5%")]
+                dot(INK, "o", "Chấm rỗng: chưa đạt điều kiện tốt hơn", True)] if two else
+               [dot(BLUE, "o", "Đạt điều kiện tốt hơn"), dot(BLUE, "o", "Chưa đạt điều kiện tốt hơn", True)]) + [Line2D([], [], color=GRAY, linestyle="--", linewidth=1.1, label="Ngưỡng +5%")]
     ax.legend(handles=handles, loc="lower left", bbox_to_anchor=(0, 1.01), ncols=3, frameon=False, fontsize=9.2, columnspacing=1.1)
     fig.suptitle(title, x=0.02, ha="left", fontweight="bold", fontsize=12.5)
     save(fig, output, source_filename)
