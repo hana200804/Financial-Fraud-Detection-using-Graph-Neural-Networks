@@ -64,10 +64,12 @@ def _verify_ap(
         gaps = (
             act["average_precision"].astype(np.float64)
             - ref["average_precision"].astype(np.float64)
-        ).abs().to_numpy()
+        ).abs()
         if not np.isfinite(gaps).all():
             raise ValueError(f"Non-finite {run} AP differences against {reference_path.name}")
         max_gap = float(gaps.max())
+        largest = gaps.groupby("time_step").max().nlargest(5).map("{:.1e}".format)
+        print(f"{run} largest AP gaps by step: {largest.to_dict()}")
         if max_gap > tol:
             raise ValueError(
                 f"{run} AP differs from {reference_path.name} by {max_gap:.6e} (> {tol:.0e})"
