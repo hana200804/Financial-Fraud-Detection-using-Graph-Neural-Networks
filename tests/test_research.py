@@ -54,7 +54,7 @@ def workspace(tmp_path, monkeypatch):
     data.mkdir(parents=True)
     day = np.repeat(np.arange(1, 11), 4)
     keys = pd.DataFrame({"tx_id": np.arange(40), "time_step": day})
-    keys.assign(label=np.tile([0, 1], 20)).to_parquet(data / "transactions.parquet", index=False)
+    keys.assign(label=np.tile([0, 1], 20), attempt=np.tile(["", "NONE", "", "7"], 10)).to_parquet(data / "transactions.parquet", index=False)
     # Features carry the day, so the fake model can record which days it was given.
     for name in ("tx", "minute", "day_end"):
         keys.assign(**{f"{name}_day": day.astype("float32")}).to_parquet(data / f"{name}.parquet", index=False)
@@ -70,7 +70,7 @@ def workspace(tmp_path, monkeypatch):
 
     def fake_train(nodes, kind, columns, params, seed):
         days = {split: sorted(rows["tx_day"].unique().tolist()) for split, rows in nodes.groupby("split")}
-        calls.append({"columns": columns, "seed": seed, **days})
+        calls.append({"columns": columns, "seed": seed, "rows": len(nodes), "illicit": nodes["label"].sum(), **days})
         return {"model": Model()}
 
     monkeypatch.setattr(research_train.baselines, "train", fake_train)
@@ -78,7 +78,7 @@ def workspace(tmp_path, monkeypatch):
 
 
 def test_each_day_is_scored_by_a_model_that_saw_only_earlier_days(tmp_path, workspace):
-    research_train.main([], root=tmp_path)
+    research_train.main(["--views", "tx", "minute", "day_end"], root=tmp_path)
 
     assert len(workspace) == 3 * 2 * len(SEEDS)
     for call in workspace:
@@ -93,6 +93,13 @@ def test_each_day_is_scored_by_a_model_that_saw_only_earlier_days(tmp_path, work
     assert scores.columns.tolist() == ["tx_id", "time_step", "seed_42", "seed_123"]
     assert scores["tx_id"].tolist() == list(range(20, 28))
     np.testing.assert_allclose(scores["seed_42"], scores["time_step"] / 100)
+
+
+def test_none_model_never_trains_on_described_attempts(tmp_path, workspace):
+    research_train.main(["--views", "none", "--seeds", "42"], root=tmp_path)
+    # Four rows per day, one of them inside attempt 7. All four are still scored.
+    assert [(call["rows"], call["illicit"]) for call in workspace] == [(5 * 3, 5), (6 * 3, 6)]
+    assert len(pd.read_parquet(tmp_path / "data/predictions/research/none.parquet")) == 2 * 4
 
 
 def test_rows_in_another_order_are_rejected(tmp_path, workspace):
