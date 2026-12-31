@@ -80,6 +80,105 @@ Phần kiểm chứng lại là đo giá trị của lịch sử, cách gom hàn
 
 ## 4. Kết quả
 
+| Phép so ở K = 100 (A so với B) | Số vụ A / B | Hiệu [KTC 95%] | Kết luận theo giao thức |
+| --- | ---: | --- | --- |
+| R1 · `minute` so với `day_end` | 147,6 / 147,8 | −0,2 vụ [−10,8 đến +11,0] | Chưa đủ bằng chứng |
+| R1 · `minute` so với `tx` | 147,6 / 73,8 | +73,8 vụ [+56,6 đến +90,8] | Tốt hơn |
+| R2 · `cap_memory` mức 1 so với xếp theo điểm | 80,2 / 76,0 | +4,2 vụ [−10,0 đến +18,4] | Chưa đủ bằng chứng |
+| R3 · Dành 5% cho mô hình phụ so với `minute` | 74,0 / 76,0 | +0,4 giao dịch `NONE` [0,0 đến +1,0] | Chưa đủ bằng chứng |
+| R3 · Bỏ hình thức thanh toán so với `minute` | 146,4 / 147,6 | −1,2 vụ [−8,2 đến +4,6] | Chưa đủ bằng chứng |
+| R4 · `gnn` so với `minute` | 133,6 / 147,6 | −14,0 vụ [−27,6 đến −1,0] | Chưa đủ bằng chứng tốt hơn |
+| R4 · `blend` so với `minute` | 136,2 / 147,6 | −11,4 vụ [−20,6 đến −3,2] | Chưa đủ bằng chứng tốt hơn |
+| R5 · `delay_1` so với `minute` | 152,4 / 147,6 | +4,8 vụ [+0,6 đến +8,8] | Chưa đủ bằng chứng |
+| R5 · `delay_3` so với `minute` | 147,2 / 147,6 | −0,4 vụ [−10,2 đến +9,4] | Chưa đủ bằng chứng |
+| R5 · `full` so với `frozen` | 149,2 / 162,2 | −13,0 vụ [−21,6 đến −4,6] | Chưa đủ bằng chứng tốt hơn |
+| R5 · `reviewed` so với `frozen` | 161,6 / 162,2 | −0,6 vụ [−6,8 đến +5,6] | Chưa đủ bằng chứng |
+| R5 · `reviewed_random` so với `reviewed` | 156,8 / 161,6 | −4,8 vụ [−8,0 đến −1,8] | Chưa đủ bằng chứng tốt hơn |
+
+Bảng lấy trung bình qua các seed. Phép xác nhận cách xếp hàng R2 và tỷ lệ dành cho mô hình phụ R3 dùng ngày 9–10. Các phép so còn lại dùng ngày 6–10. Ở hàng R3 dành lượt mở cho mô hình phụ, cột hiệu dùng số giao dịch `NONE`, chỉ số chính của phép thử đó. Hình dưới đây biểu diễn các hiệu số vụ theo phần trăm so với đối chứng. [R1](../reports/research_r1_comparisons.csv) · [R2](../reports/research_r2_comparisons.csv) · [R3](../reports/research_r3_comparisons.csv) · [Hình thức thanh toán](../reports/research_format_comparisons.csv) · [R4](../reports/research_r4_comparisons.csv) · [R5](../reports/research_r5_comparisons.csv)
+
+![Hiệu tương đối và khoảng tin cậy của các phép so số vụ ở ngân sách chính.](figures/research_comparisons.png)
+
+Trên Elliptic, với E05 và 100 lượt mở mỗi bước, hàng đợi chỉ gồm giao dịch có nhãn tìm được trung bình 602,8 giao dịch bất hợp pháp đã biết ở các bước 35–42. Khi xếp cả giao dịch chưa có nhãn, con số giảm còn 363,2. Ở các bước 43–49, số tìm được giảm từ 30,8 xuống 0,8. Những giao dịch chưa có nhãn chiếm chỗ trong hàng đợi và tình trạng thật của chúng vẫn chưa rõ. [Hàng đợi Elliptic](../reports/queue_elliptic.csv)
+
+### R1. Chấm khi giao dịch đến
+
+Lịch sử có sẵn ở phút chấm giúp tìm gấp đôi số vụ so với chỉ dùng thông tin của giao dịch. So với chấm cuối ngày, hiệu số quan sát chỉ là −0,2 vụ. KTC tương đối trải từ −7,3% đến +7,4%, nên số liệu còn phù hợp với cả một mức giảm lẫn một mức tăng đáng kể. [So sánh R1](../reports/research_r1_comparisons.csv)
+
+Ngày 9 cho thấy chênh lệch AP có thể lớn dù số vụ tìm được khá sát nhau. AP của `minute` thấp hơn `day_end` ở cả 5 seed, trung bình 0,336 so với 0,470. Số vụ tìm được trong ngày khá sát nhau, 50,6 và 52,8. Bảng đếm riêng từng ngày, nên vụ xuất hiện ở nhiều ngày có thể góp vào nhiều hàng. [R1 theo ngày](../reports/research_r1_daily.csv)
+
+| Ngày | Vụ với `tx` | Vụ với `minute` | Vụ với `day_end` |
+| ---: | ---: | ---: | ---: |
+| 6 | 17,6 | 49,2 | 51,0 |
+| 7 | 15,8 | 48,6 | 49,4 |
+| 8 | 15,6 | 47,6 | 44,6 |
+| 9 | 19,8 | 50,6 | 52,8 |
+| 10 | 25,6 | 53,0 | 51,0 |
+
+![Số vụ tìm được theo ngân sách khi chỉ dùng giao dịch, chấm từng phút và chấm cuối ngày.](figures/research_budget.png)
+
+### R2. Đơn vị xếp hàng
+
+Ở ngân sách chính, xếp theo điểm mở trung bình 480,2 giao dịch rửa tiền, chạm 147,6 vụ khác nhau trong cả kỳ. `cap_memory` mức 1 được chọn trên ngày 6–8. Quy tắc này giới hạn lượt mở của mỗi tài khoản và tính cả những ngày trước. Ở ngày 9–10, mức tăng 5,5% về số vụ đạt ngưỡng tăng của giao thức, còn KTC chứa 0. Riêng ngày 9, cách này chạm 36,0 vụ, dưới mức 50,6 của xếp theo điểm. [Các cách chọn hàng đợi](../reports/research_r2_policies.csv) · [So sánh R2](../reports/research_r2_comparisons.csv)
+
+`cap` mức 1 áp trần theo từng ngày. Phương án này đứng đầu theo số vụ trên cả kỳ (173,8 so với 147,6 khi xếp theo điểm) và trên ngày xác nhận (93,8 so với 76,0). Đây là quan sát sau khi xem kết quả HI-Small và là phương án đem sang R6. Với phương án đã chọn `cap_memory` mức 1, trên ngày xác nhận, hiệu đổi dấu ở ngân sách 200 và 500 lượt mở, lần lượt là −21,0 và −42,2 vụ. [Các cách chọn hàng đợi](../reports/research_r2_policies.csv) · [So sánh R2](../reports/research_r2_comparisons.csv)
+
+![Số vụ theo chính sách và mức trần trong hai ngày xác nhận R2.](figures/research_policies.png)
+
+### R3. Lượt mở dành cho nhóm bị bỏ sót
+
+Tỷ lệ được chọn là 5%. Trong các ngày xác nhận, số `NONE` tăng từ 0,0 lên 0,2 ở mỗi ngày. Qua cả hai ngày, cận dưới KTC của hiệu vẫn là 0. Hai tỷ lệ dành nhiều lượt hơn, 10% và 20%, cùng tìm được 0,4 giao dịch `NONE` trên ngày xác nhận và chạm ít vụ hơn tỷ lệ đã chọn. Trên cả kỳ, kể cả khi giao toàn bộ lượt mở cho mô hình phụ, mô hình chỉ tìm được trung bình 13,4 trong 960 giao dịch `NONE`. [Kết quả theo tỷ lệ](../reports/research_r3_shares.csv) · [So sánh R3](../reports/research_r3_comparisons.csv)
+
+![Hai chỉ số của R3 trên ngày xác nhận. Số vụ giảm khi dành thêm lượt cho mô hình phụ.](figures/research_blindspot.png)
+
+Bỏ hình thức thanh toán làm số vụ giảm 1,2 (−0,8%) ở mức ngân sách chính. KTC trong bảng vẫn cho phép mức giảm lớn hơn ước tính này. AP trung bình giảm từ 0,482 xuống 0,345. Hình thức thanh toán ảnh hưởng rõ hơn đến AP so với số vụ chạm được trong hàng đợi. [So sánh hình thức thanh toán](../reports/research_format_comparisons.csv) · [AP từng ngày](../reports/research_format_daily.csv)
+
+### R4. Giá trị của mạng nơ-ron đồ thị
+
+Ở K = 100, cả `gnn` và `blend` tìm ít vụ hơn `minute`. Riêng `blend` mở được 484,2 giao dịch rửa tiền, so với 480,2 của `minute`, và AP trung bình cao hơn (0,514 so với 0,482). Ngày 9 là một ngoại lệ về số vụ, với 51,4 vụ của `blend` và 50,6 của `minute`. Ở K = 200 và 500, hiệu của `gnn` thu hẹp còn −5,2 và −0,6 vụ, còn `blend` đổi dấu thành +7,4 và +3,0. Các cặp ở hai mức này đều chưa đủ bằng chứng tốt hơn. [So sánh R4](../reports/research_r4_comparisons.csv) · [R4 theo ngày](../reports/research_r4_daily.csv) · [R4 theo seed](../reports/research_r4_runs.csv)
+
+Điểm chung với Hong và cộng sự là AP giao dịch có thể tăng trong khi hàng đợi nhỏ bỏ sót nhiều đối tượng điều tra hơn. Hong đo số tài khoản dương tính được chọn. Ở đây lượt mở dành cho giao dịch và kết quả đo số vụ mô phỏng khác nhau. [Hong và cộng sự, mục 4.1 và Hình 3](https://arxiv.org/html/2611.27809v1)
+
+Lượt thử GNN so 8 cấu hình bằng một seed, chọn cấu hình có AP ngày 5 cao nhất. Ngân sách tìm tham số nhỏ nên kết quả đánh giá chỉ áp dụng cho cấu hình được chọn. [Bảng lượt thử GNN](../reports/research_r4_pilot.csv)
+
+| Số chiều ẩn | Tốc độ học | Mẫu âm trên mỗi mẫu dương | AP ngày 5 |
+| ---: | ---: | ---: | ---: |
+| 32 | 0,001 | 20 | 0,218 |
+| 32 | 0,001 | 100 | 0,299 |
+| 32 | 0,003 | 20 | 0,248 |
+| 32 | 0,003 | 100 | 0,199 |
+| 64 | 0,001 | 20 | 0,139 |
+| **64** | **0,001** | **100** | **0,312** |
+| 64 | 0,003 | 20 | 0,213 |
+| 64 | 0,003 | 100 | 0,161 |
+
+### R5. Nhãn về trễ và phản hồi có chọn lọc
+
+Với nhãn trễ một ngày, mức tăng số vụ ở ngân sách chính là 3,3%, dưới ngưỡng của giao thức. Với nhãn trễ ba ngày, tổng số vụ gần mức `minute`, nhưng ngày 6 chỉ tìm được 27,6 vụ so với 49,2. Cập nhật từ nhãn đã xem cho kết quả sát `frozen`. Dành lượt mở ngẫu nhiên làm giảm số vụ tìm được so với chỉ mở theo điểm ở mức ngân sách chính. [So sánh R5](../reports/research_r5_comparisons.csv) · [R5 theo ngày](../reports/research_r5_daily.csv)
+
+`full` tìm ít hơn `frozen` 13,0 vụ ở K = 100. Ở K = 500, `full` tìm thêm 11,2 vụ với KTC 95% từ +3,8 đến +18,6, nhưng mức tăng 4,6% vẫn dưới ngưỡng của giao thức. Giá trị của việc cập nhật trong phép thử này phụ thuộc vào số lượt mở. [So sánh R5](../reports/research_r5_comparisons.csv)
+
+**Vì sao AP có thể tăng trong khi tìm ít vụ hơn?** Ở K = 100, cả `blend` và `full` có AP cao hơn đối chứng và mở nhiều giao dịch thuộc cùng một vụ hơn. Bảng tính số giao dịch rửa tiền có mã vụ chia cho số vụ khác nhau. Cột cuối lấy tổng số vụ đếm riêng từng ngày trừ số vụ khác nhau của cả kỳ, để đếm lượt gặp lại một vụ đã thấy ở ngày trước đó. [R4 theo seed](../reports/research_r4_runs.csv) · [R4 theo ngày](../reports/research_r4_daily.csv) · [R5 theo seed](../reports/research_r5_runs.csv) · [R5 theo ngày](../reports/research_r5_daily.csv)
+
+| Hàng đợi | AP trung bình | Giao dịch có mã vụ trên mỗi vụ | Lượt gặp lại vụ qua các ngày |
+| --- | ---: | ---: | ---: |
+| `minute` | 0,482 | 3,25 | 101,4 |
+| `blend` | 0,514 | 3,56 | 100,6 |
+| `frozen` | 0,422 | 2,83 | 99,6 |
+| `full` | 0,491 | 3,21 | 98,0 |
+
+Số lượt gặp lại qua các ngày gần như giữ nguyên trong từng cặp. Cách giải thích phù hợp với số liệu là giao dịch được mở tập trung hơn vào một số vụ, làm giảm độ phủ ở ngân sách nhỏ. Đây là diễn giải từ các hàng đợi quan sát được. Phép thử chưa xác định quan hệ nhân quả.
+
+### R6. Kiểm chứng trên LI-Small
+
+Đang chờ kết quả
+
 ## 5. Hạn chế
+
+- HI-Small là dữ liệu mô phỏng và đã được xem ở v1. Phân tích dùng mười ngày dữ liệu. Trong khoảng này không quan sát thấy cú sụp như trên Elliptic.
+- Bootstrap ghép cặp giữ nguyên các ngày chấm. KTC chỉ phản ánh việc lấy mẫu lại vụ hoặc giao dịch `NONE` trong kỳ đã quan sát. Biến động giữa các ngày cần đọc từ bảng theo ngày.
+- Một vụ được tính khi mở được ít nhất một giao dịch của vụ. Chỉ số này chưa đo khả năng điều tra viên dựng lại cả vụ.
+- Có nhiều phép so và KTC chưa hiệu chỉnh cho việc so nhiều lần. Các quan sát sau khi xem kết quả HI-Small, như `cap` mức 1, cần được kiểm chứng trên tập giữ kín.
+- Phần hàng đợi Elliptic chỉ dùng E05. E02 được loại vì AP theo từng bước khi huấn luyện lại trên máy khác lệch so với kết quả v1. [Ghi chú về hàng đợi Elliptic](tasks/research/gemini-queue.md)
 
 ## 6. Kết luận
