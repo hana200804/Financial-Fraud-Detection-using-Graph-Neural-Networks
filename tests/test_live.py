@@ -1,4 +1,5 @@
 import json
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 
 import joblib
@@ -126,11 +127,11 @@ def test_history_gives_context_but_never_enters_the_queue(directory, stream):
         src=stream["from_bank"].astype(str) + ":" + stream["from_account"],
         dst=stream["to_bank"].astype(str) + ":" + stream["to_account"],
     )
+    fresh = shutil.copytree(directory, directory / "fresh")
     replayed = _client(directory)
     expected = [replayed.post("/v2/transactions", json=body).json()["score"] for body in _bodies(stream)][-1]
 
-    (directory / "events.sqlite").rename(directory / "old.sqlite")
-    store = LiveStore(directory)
+    store = LiveStore(fresh)
     store.add_history(past.iloc[:-1])
     app = FastAPI()
     app.include_router(live_router(store))
