@@ -90,17 +90,18 @@ Mỗi phần một nhánh, một pull request. Phần sau bắt đầu khi phầ
 | 1 | Đo hàng đợi, áp dụng cho Elliptic | `research-queue` | Gemini | [gemini-queue.md](gemini-queue.md) | |
 | 2 | Xếp theo tài khoản và cụm (R2) | `research-cases` | Codex | [codex-policies.md](codex-policies.md) | đợt 1 |
 | 2 | Trang hàng đợi trên dashboard | `research-dashboard` | Gemini | [gemini-dashboard.md](gemini-dashboard.md) | đo hàng đợi |
-| 2 | API nhận giao dịch mới và khôi phục trạng thái | `research-api` | Claude | giao sau | bộ phát lại |
+| 2 | API nhận giao dịch mới và khôi phục trạng thái | `research-api` | Claude | (file này) | bộ phát lại |
 | 3 | Điểm mù và mô hình phụ (R3) | `research-blindspot` | Gemini | [gemini-blindspot.md](gemini-blindspot.md) | R1 |
 | 3 | GNN cho đa đồ thị (R4) | `research-gnn` | Codex | [codex-gnn.md](codex-gnn.md) | bộ phát lại |
 | 4 | Nhãn trễ và cập nhật mô hình (R5) | `research-delay` | Claude | (file này) | R1 |
 | 4 | Màn hình điều tra và phản hồi | `research-casework` | Gemini | giao sau | API, R2 |
-| 5 | Mở LI-Small một lần (R6) | `research-final` | Claude | giao sau | R1–R5 |
-| 5 | Tổng quan tài liệu và báo cáo | `research-report` | Codex, Gemini | giao sau | R6 |
+| 5 | Mở LI-Small một lần (R6) | `research-final` | Claude | (file này) | R1–R5 |
+| 5 | Báo cáo và nghiên cứu đã có | `research-report` | Codex | [codex-report.md](codex-report.md) | phần kết quả chờ R6 |
+| 5 | Hình | `research-figures` | Gemini | [gemini-figures.md](gemini-figures.md) | các bảng kết quả |
 
 **Để sau, chỉ làm khi kết quả cho thấy cần:** bộ sinh dữ liệu khác (Tide), đồ thị từng ngân hàng, Elliptic++ và Elliptic2, thử với người dùng thật, tóm tắt bằng AI, Kafka, cơ sở dữ liệu đồ thị, Kubernetes, phân quyền để đưa ra ngoài máy cá nhân.
 
-Kế hoạch này rút từ bản đề xuất 40 đầu việc ngày 30/12/2026. Các bài báo năm 2026 mà bản đó dẫn chưa được kiểm tra lại, nên chưa được trích ở đây.
+Kế hoạch này rút từ bản đề xuất 40 đầu việc ngày 30/12/2026. Mười bài trên arXiv mà bản đó dẫn, kể cả ba bài năm 2026, đã được xác nhận là có thật ngày 31/12/2026.
 
 ## Quy ước chung
 
