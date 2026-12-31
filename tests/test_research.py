@@ -4,7 +4,7 @@ import pytest
 import yaml
 
 from finguard.evaluation.attempts import attempt_hits, compare_queues
-from scripts import research_evaluate, research_train
+from scripts import research_evaluate, research_feedback, research_train
 
 SEEDS = [42, 123]
 
@@ -41,6 +41,8 @@ def workspace(tmp_path, monkeypatch):
     (tmp_path / "configs").mkdir()
     values = {
         "research": {
+            "queue": {"primary_k": 2},
+            "feedback": {"history_days": [1, 4], "first_queue_day": 5, "random_reviews": 1},
             "folds": {"score_days": [6, 7]},
             "replay": {"processed_dir": "data/replay"},
         },
@@ -70,7 +72,7 @@ def workspace(tmp_path, monkeypatch):
 
     def fake_train(nodes, kind, columns, params, seed):
         days = {split: sorted(rows["tx_day"].unique().tolist()) for split, rows in nodes.groupby("split")}
-        calls.append({"columns": columns, "seed": seed, "rows": len(nodes), "illicit": nodes["label"].sum(), **days})
+        calls.append({"columns": columns, "seed": seed, "rows": len(nodes), "illicit": nodes["label"].sum(), "labels": nodes["label"], **days})
         return {"model": Model()}
 
     monkeypatch.setattr(research_train.baselines, "train", fake_train)
@@ -93,6 +95,43 @@ def test_each_day_is_scored_by_a_model_that_saw_only_earlier_days(tmp_path, work
     assert scores.columns.tolist() == ["tx_id", "time_step", "seed_42", "seed_123"]
     assert scores["tx_id"].tolist() == list(range(20, 28))
     np.testing.assert_allclose(scores["seed_42"], scores["time_step"] / 100)
+
+
+def test_late_labels_push_training_and_early_stopping_back(tmp_path, workspace):
+    research_train.main(["--views", "delay_1", "--seeds", "42"], root=tmp_path)
+    assert [(call["train"], call["val"], call["scored"]) for call in workspace] == [
+        ([1, 2, 3], [4], [6]), ([1, 2, 3, 4], [5], [7]),
+    ]
+
+
+def test_feedback_modes_learn_only_what_reviews_reveal(tmp_path, workspace):
+    truth = pd.Series(np.tile([0, 1], 20))
+    trained = {}
+    for mode in research_feedback.MODES:
+        workspace.clear()
+        research_feedback.main(["--modes", mode], root=tmp_path)
+        trained[mode] = [call for call in workspace if call["seed"] == 42]
+        assert all(call["val"] == [4] for call in workspace)
+        scores = pd.read_parquet(tmp_path / f"data/predictions/research/{mode}.parquet")
+        assert scores["tx_id"].tolist() == list(range(20, 28))
+    assert [call["train"] for call in trained["frozen"]] == [[1, 2, 3]]
+    for mode in ("full", "reviewed", "reviewed_random"):
+        assert [call["train"] for call in trained[mode]] == [[1, 2, 3], [1, 2, 3, 5], [1, 2, 3, 5, 6]]
+    last = trained["full"][-1]["labels"]
+    assert last.equals(truth[last.index].rename("label"))
+    # Rows 16 to 23 are days 5 and 6. Scores tie within a day, so the two smallest tx_id are opened,
+    # and the illicit row 19 stays licit in training because nobody opened it.
+    assert trained["reviewed"][-1]["labels"].loc[16:23].tolist() == [0, 1, 0, 0, 0, 1, 0, 0]
+
+
+def test_random_reviews_take_the_last_places_of_the_budget():
+    tx_id, score = np.arange(50), np.linspace(1, 0, 50)
+    changed = research_feedback.add_random_reviews(tx_id, score, 10, 3, np.random.default_rng(0))
+    opened = np.argsort(-changed, kind="stable")[:10]
+    assert opened[:7].tolist() == list(range(7)) and len(set(opened)) == 10
+    assert (opened[7:] >= 7).all() and opened[7:].max() > 9
+    rest = np.argsort(-changed, kind="stable")[10:]
+    assert (np.diff(rest) > 0).all()
 
 
 def test_none_model_never_trains_on_described_attempts(tmp_path, workspace):
