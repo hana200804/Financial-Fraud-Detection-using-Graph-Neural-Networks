@@ -75,6 +75,20 @@ So `minute − day_end` (cái giá của việc chấm sớm) và `minute − tx
 | `reviewed` | thêm ngày 5 tới `d − 1`, nhưng chỉ 100 giao dịch được mở mỗi ngày có nhãn thật, phần còn lại bị coi là hợp pháp |
 | `reviewed_random` | như trên, trong đó 95 mở theo điểm và 5 mở ngẫu nhiên |
 
+**Thí nghiệm R6.** Khóa trong `configs/research_final.yaml` sau khi có kết quả R1–R5 và trước khi tải LI-Small. Cả năm ngày 6–10 đều là phép thử, vì không còn gì để chọn. Mọi phép so dùng 100 lượt mở mỗi ngày và 5 seed.
+
+| | Kết luận từ HI-Small | Đứng vững khi trên LI-Small |
+|---|---|---|
+| G1 | Lịch sử giúp tìm nhiều vụ hơn (`minute − tx`) | đạt cả ba điều kiện "tốt hơn" |
+| G2 | Chấm từng phút không mất nhiều so với cuối ngày (`minute − day_end`) | số vụ giảm không quá 5% |
+| G3 | Mỗi tài khoản tối đa một giao dịch mỗi ngày thì tìm nhiều vụ hơn xếp theo điểm (`cap`, mức 1) | đạt cả ba điều kiện "tốt hơn" |
+| G4 | Dành 5% lượt mở cho mô hình phụ không bù được điểm mù | không đạt ba điều kiện của R3 |
+| G5 | GNN, kể cả khi ghép, không tìm nhiều vụ hơn XGBoost (`gnn − minute`, `blend − minute`) | không cặp nào đạt ba điều kiện "tốt hơn" |
+| G6 | Cập nhật bằng đủ nhãn không tìm nhiều vụ hơn mô hình để nguyên (`full − frozen`) | không đạt ba điều kiện "tốt hơn" |
+| G7 | Kết quả không dựa vào hình thức thanh toán (`minute_noformat − minute`) | số vụ giảm không quá 5% |
+
+G3 không phải cách mà R2 chọn trên ngày 6–8. Cách đó (`cap_memory`, mức 1) không đạt trên ngày 9–10. G3 là cách tìm được nhiều vụ nhất trên cả năm ngày của HI-Small, nên trên HI-Small nó chỉ là quan sát và LI-Small mới là phép thử. Nếu lượt chạy gặp lỗi kỹ thuật thì chỉ sửa lỗi, không đổi cấu hình, và ghi lại trong báo cáo.
+
 Bộ HI-Medium (32 triệu giao dịch) không dùng nữa: không đủ RAM cho cách xử lý hiện tại, và mười ngày của HI-Small đủ cho các câu hỏi trên.
 
 **File điểm.** Mỗi lượt chạy là `data/predictions/research/<tên>.parquet`: `tx_id`, `time_step`, rồi mỗi seed một cột `seed_<số>`, chỉ gồm các ngày chấm, cùng thứ tự với `transactions.parquet`. Mọi phần sau đọc và ghi theo dạng này.
