@@ -1,0 +1,19 @@
+# R6: the only run on LI-Small. Locked before the dataset is downloaded.
+# Hypotheses and what counts as holding up: docs/tasks/research/README.md.
+# Sections below replace the same keys of ibm.yaml and research.yaml. The rest stays as in HI-Small.
+ibm:
+  dataset: LI-Small
+  expected: null  # Nobody has counted its rows yet
+
+research:
+  # Highest attempts over days 6 to 10 of HI-Small among the 20 settings of R2.
+  # The setting R2 selected on days 6 to 8, cap_memory with 1, did not hold on days 9 and 10.
+  policies: {names: [cap], per_group: [1]}
+  blindspot: {shares: [0.05]}  # Selected by R3
+  comparisons:
+    r5:
+      - {a: full, b: frozen}
+
+views: [tx, minute, day_end, none, minute_noformat]
+modes: [frozen, full]
+evaluate: [r1, format, r5]

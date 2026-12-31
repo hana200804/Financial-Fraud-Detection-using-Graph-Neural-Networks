@@ -217,7 +217,7 @@ def replay_root(monkeypatch):
             "folds": {"score_days": [6, 7, 8, 9, 10]},
             "replay": {"amount_fit": [1, 4], "windows": WINDOWS, "processed_dir": "processed"},
         }), encoding="utf-8")
-        monkeypatch.setattr(replay_prepare, "download", lambda path: None)
+        monkeypatch.setattr(replay_prepare, "download", lambda path, dataset: None)
         yield root
 
 
