@@ -19,46 +19,45 @@ def _encode_category(series: pd.Series, mapping: dict[str, int], label: str) -> 
     return codes.to_numpy(dtype=np.int64)
 
 
-def _compute_amount_z(tx: pd.DataFrame) -> np.ndarray:
+def _log_paid(tx: pd.DataFrame) -> np.ndarray:
     amount_paid = tx["amount_paid"].to_numpy(dtype=np.float64)
     if not np.isfinite(amount_paid).all() or (amount_paid < 0).any():
         raise ValueError("amount_paid must be finite and non-negative")
-    log_paid = np.log1p(amount_paid)
+    return np.log1p(amount_paid)
 
+
+def fit_amounts(tx: pd.DataFrame) -> dict[str, tuple[float, float]]:
+    """Mean and std of log amounts in the train rows, per currency and overall under the key ""."""
     train_mask = tx["split"].eq("train").to_numpy()
     if not train_mask.any():
         raise ValueError("Cannot standardize amount_paid without train rows")
-
-    train_log = log_paid[train_mask]
-    global_mean = float(train_log.mean())
-    global_std = float(train_log.std(ddof=0))
-
-    train_frame = pd.DataFrame(
-        {
-            "currency": tx.loc[train_mask, "payment_currency"].to_numpy(),
-            "log_paid": train_log,
-        }
-    )
-    grouped = train_frame.groupby("currency", sort=False)["log_paid"]
-    currency_mean = grouped.mean()
-    currency_std = grouped.std(ddof=0)
-
-    mapped_mean = tx["payment_currency"].map(currency_mean)
-    mapped_std = tx["payment_currency"].map(currency_std)
-    # Fall back to global train stats for unseen currencies or zero within-currency variance.
-    use_global = mapped_std.isna() | mapped_std.eq(0.0)
-    mean = mapped_mean.where(~use_global, global_mean).to_numpy(dtype=np.float64)
-    std = mapped_std.where(~use_global, global_std).to_numpy(dtype=np.float64)
-    if global_std == 0.0:
-        std = np.where(std == 0.0, 1.0, std)
-    return ((log_paid - mean) / std).astype(np.float32)
+    train_log = _log_paid(tx)[train_mask]
+    grouped = pd.Series(train_log).groupby(tx.loc[train_mask, "payment_currency"].to_numpy(), sort=False)
+    stats = {"": (float(train_log.mean()), float(train_log.std(ddof=0)))}
+    for currency, mean, std in zip(grouped.mean().index, grouped.mean(), grouped.std(ddof=0)):
+        # Without spread inside the currency, the overall train stats apply.
+        if std > 0:
+            stats[currency] = (float(mean), float(std))
+    return stats
 
 
-def transaction_features(tx: pd.DataFrame) -> pd.DataFrame:
-    """Compute the 42 transaction-level float32 features defined in columns.TX_FEATURES."""
+def _compute_amount_z(tx: pd.DataFrame, stats: dict[str, tuple[float, float]]) -> np.ndarray:
+    known = tx["payment_currency"].where(tx["payment_currency"].isin(stats), "")
+    mean = known.map({key: value[0] for key, value in stats.items()}).to_numpy(dtype=np.float64)
+    std = known.map({key: value[1] for key, value in stats.items()}).to_numpy(dtype=np.float64)
+    return ((_log_paid(tx) - mean) / np.where(std == 0.0, 1.0, std)).astype(np.float32)
+
+
+def transaction_features(
+    tx: pd.DataFrame, amounts: dict[str, tuple[float, float]] | None = None
+) -> pd.DataFrame:
+    """Compute the 42 transaction-level float32 features defined in columns.TX_FEATURES.
+
+    amounts comes from fit_amounts. Without it, the train rows of tx are used.
+    """
     n = len(tx)
     out = np.zeros((n, len(TX_FEATURES)), dtype=np.float32)
-    out[:, 0] = _compute_amount_z(tx)
+    out[:, 0] = _compute_amount_z(tx, fit_amounts(tx) if amounts is None else amounts)
 
     ts = pd.to_datetime(tx["timestamp"])
     out[:, 1] = (

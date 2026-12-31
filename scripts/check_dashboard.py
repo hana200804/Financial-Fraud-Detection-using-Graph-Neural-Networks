@@ -30,6 +30,7 @@ def main() -> None:
     print(f"Phát lại: time step 35 shows all {expected} alerts")
 
     for page, heading in (
+        ("Hàng đợi điều tra", "Hàng đợi điều tra"),
         ("Đánh giá", "Đánh giá mô hình"),
         ("Drift", "Theo dõi dịch chuyển dữ liệu (Drift)"),
     ):
