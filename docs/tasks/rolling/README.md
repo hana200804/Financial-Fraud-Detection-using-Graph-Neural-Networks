@@ -45,7 +45,7 @@ Chấm từng bước `t` từ 35 đến 49. Ba cách dùng nhãn:
 
 [Lượt chạy](https://github.com/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/actions/runs/52782584355) trên GitHub Actions mất khoảng 10 phút. `E05` khớp số đã công bố ở mọi bước và mọi seed, lệch 0.
 
-| Từ bước 43 (169 illicit), trung bình 5 seed | F1 | Bắt được | Cảnh báo |
+| Từ bước 43 (169 illicit), trung bình 5 seed | F1 | Bắt được | Cảnh báo có nhãn |
 |---|---:|---:|---:|
 | `E05` | 0,037 | 5,4 | 126,6 |
 | `E05/retrain` | 0,182 | 23,8 | 91,2 |

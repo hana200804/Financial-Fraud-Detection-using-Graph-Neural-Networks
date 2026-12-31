@@ -4,7 +4,7 @@
 
 FinGuard xếp hạng giao dịch Bitcoin bất hợp pháp trên đồ thị Elliptic và phát lại cảnh báo lịch sử cho chuyên viên chống rửa tiền. Mô hình được chọn trước khi mở test là XGBoost với đặc trưng cục bộ (E05). Average Precision (AP) của E05 giảm từ 0,988 trên validation xuống 0,769 trên test, với F1 test là 0,712. [Validation](../reports/baseline_val_summary.csv) · [Test](../reports/final_test_summary.csv)
 
-Ba phát hiện chính định hình cách đọc kết quả. Thứ nhất, GNN không thắng XGBoost về AP test, dù có cặp GNN thắng MLP khi dùng cùng bộ đặc trưng. Thứ hai, Random Forest hưởng lợi từ đặc trưng tổng hợp có sẵn, còn thêm embedding của GNN làm giảm AP ở mọi phép so sánh với đối chứng tương ứng. Tách theo bước thời gian giúp mức giảm nhỏ hơn. Thứ ba, mọi mô hình gần như mất tác dụng từ bước 43. Chỉ số ổn định phân phối (PSI) không báo trước cú sụp này. [So sánh theo cặp](../reports/final_comparisons.csv) · [Phân tích cuối](../notebooks/05_final_analysis.ipynb)
+Ba phát hiện chính định hình cách đọc kết quả. Thứ nhất, GNN không thắng XGBoost về AP test, dù có cặp GNN thắng MLP khi dùng cùng bộ đặc trưng. Thứ hai, Random Forest hưởng lợi từ đặc trưng tổng hợp có sẵn, còn thêm embedding của GNN làm giảm AP ở mọi phép so sánh với đối chứng tương ứng. Tách theo bước thời gian giúp mức giảm nhỏ hơn. Thứ ba, mọi mô hình gần như mất tác dụng từ bước 43. Chỉ số ổn định phân phối (PSI) không báo trước cú sụp này. Trong thí nghiệm bổ sung sau khi mở test, huấn luyện lại E05 sau mỗi bước có giúp tăng F1 từ bước 43 (từ 0,037 lên 0,478), nhưng sự hồi phục chỉ hiện rõ từ bước 48. [So sánh theo cặp](../reports/final_comparisons.csv) · [Phân tích cuối](../notebooks/05_final_analysis.ipynb) · [Huấn luyện lại](../reports/rolling_comparisons.csv)
 
 Trên IBM AML mô phỏng, XGBoost với đặc trưng đồ thị cũng đạt AP cao hơn các GNN đã thử, còn truyền thông điệp cải thiện AP so với MLP. [Kiểm chứng trên IBM AML](#9-kiểm-chứng-trên-ibm-aml)
 
@@ -97,9 +97,28 @@ Hiệu của E15 `holdout` rất sát 0. Khi huấn luyện lại từ đầu tr
 
 ![AP theo bước của E05, E07, E10 và E17/holdout, với số giao dịch illicit trong ô bên dưới.](figures/drift.png)
 
-AP của E05 giảm từ 0,868 ở bước 42 xuống 0,031 ở bước 43. Trước bước 43, trung bình một seed phát hiện khoảng 756 trong 914 giao dịch illicit. Từ bước 43, con số giảm còn khoảng 5 trong 169, dù khoảng 127 giao dịch có nhãn mỗi seed vẫn bị gắn cờ. Số phát hiện đúng được tính bằng cách nhân recall với số illicit từng bước rồi cộng theo giai đoạn và lấy trung bình qua seed. Số cảnh báo sau mốc 43 lấy từ phân tích lỗi trong notebook (cảnh báo đúng cộng báo sai). Weber et al. (2019) đã ghi nhận cú sụp này và gắn nó với việc một chợ đen đóng cửa ở bước 43. Trong bài đó, Random Forest được huấn luyện lại sau mỗi bước vẫn không phát hiện ổn định các giao dịch illicit mới. [Bài báo](https://arxiv.org/abs/1908.02591) · [AP từng bước](../reports/final_test_by_step.csv) · [Phân tích lỗi](../notebooks/05_final_analysis.ipynb)
+AP của E05 giảm từ 0,868 ở bước 42 xuống 0,031 ở bước 43. Trước bước 43, trung bình một seed phát hiện khoảng 756 trong 914 giao dịch illicit. Từ bước 43, con số giảm còn khoảng 5 trong 169, dù khoảng 127 giao dịch có nhãn mỗi seed vẫn bị gắn cờ. Số phát hiện đúng được tính bằng cách nhân recall với số illicit từng bước rồi cộng theo giai đoạn và lấy trung bình qua seed. Số cảnh báo sau mốc 43 lấy từ phân tích lỗi trong notebook (cảnh báo đúng cộng báo sai). Weber et al. (2019) đã ghi nhận cú sụp này và gắn nó với việc một chợ đen đóng cửa ở bước 43. Trong bài đó, Random Forest được huấn luyện lại sau mỗi bước vẫn không phát hiện ổn định các giao dịch illicit mới. Tiểu mục dưới đây thử lại cách huấn luyện cuốn chiếu trên chính mô hình E05 đang phục vụ để kiểm tra mức hồi phục sau biến động. [Bài báo](https://arxiv.org/abs/1908.02591) · [AP từng bước](../reports/final_test_by_step.csv) · [Phân tích lỗi](../notebooks/05_final_analysis.ipynb)
 
 PSI so phân phối từng đặc trưng với train, dùng các khoảng chia theo phân vị train. Với 93 đặc trưng cục bộ (`local_*`) mà E05 dùng, PSI trung bình ở bước 43 là 0,149, thấp hơn mức 0,237 ở bước 41, trong khi AP của E05 giảm từ 0,947 xuống 0,031 giữa hai bước. PSI trung bình của nhóm tổng hợp (`agg_*`) làm tròn là 1,26 ở cả bước 42 và 43, và đã dao động từ 0,64 đến 1,08 ngay trong các bước train, nên mức cao này không phân biệt được lúc mô hình hỏng. PSI không báo trước cú sụp. Điều chỉnh ngưỡng có thể đổi số cảnh báo, nhưng AP giảm cho thấy thứ hạng đã suy yếu. Khi vận hành, cần theo dõi chất lượng cảnh báo trên nhãn trả về từ điều tra, kiểm tra độ trễ của nhãn và chuẩn bị quy trình đánh giá lại bằng dữ liệu mới. [CSV PSI](../reports/final_drift.csv) · [Cách tính PSI](../src/finguard/evaluation/drift.py) · [Phân tích cuối](../notebooks/05_final_analysis.ipynb)
+
+### Huấn luyện lại sau mỗi bước
+
+Thí nghiệm bổ sung sau khi mở test chấm từng bước `t` từ 35 đến 49 theo ba cách dùng nhãn với cùng đặc trưng, siêu tham số và 5 seed như E05: giữ nguyên `E05` (huấn luyện bước 1–29, chọn ngưỡng trên 30–34), `E05/retrain` (huấn luyện bước 1 đến `t − 6`, dừng sớm và chọn ngưỡng trên `t − 5` đến `t − 1`), và `E05/refit` (huấn luyện bước 1 đến `t − 1`, lấy số cây và ngưỡng từ `E05/retrain`). Cách làm này giả định nhãn của bước trước có ngay trước khi chấm bước sau, là trường hợp thuận lợi nhất cho việc huấn luyện lại. [Giao thức và nghiệm thu](tasks/rolling/README.md) · [Tổng hợp theo lượt](../reports/rolling_runs.csv)
+
+| Giai đoạn | Cách dùng nhãn | F1 | Bắt được | Cảnh báo có nhãn |
+|---|---|---:|---:|---:|
+| Trước bước 43 (914 illicit) | `E05` | 0,820 | 755,6 | 929,6 |
+| Trước bước 43 (914 illicit) | `E05/retrain` | 0,858 | 731,6 | 791,8 |
+| Trước bước 43 (914 illicit) | `E05/refit` | 0,885 | 765,2 | 815,0 |
+| Từ bước 43 (169 illicit) | `E05` | 0,037 | 5,4 | 126,6 |
+| Từ bước 43 (169 illicit) | `E05/retrain` | 0,182 | 23,8 | 91,2 |
+| Từ bước 43 (169 illicit) | `E05/refit` | 0,478 | 71,6 | 130,6 |
+
+![Số giao dịch bất hợp pháp theo bước 43–49 và số bắt được trung bình qua 5 seed của E05 so với E05/refit.](figures/rolling.png)
+
+Từ bước 43, hiệu F1 chính của `E05/refit − E05` là +0,441, KTC 95% [+0,373, +0,505], đưa F1 trung bình từ 0,037 lên 0,478. Cả khoảng tin cậy nằm trên 0 nên huấn luyện lại có giúp cải thiện khả năng phát hiện sau biến động. Tuy nhiên, sự hồi phục đến muộn: ở năm bước 43–47 (77 giao dịch illicit), `E05/refit` chỉ bắt được trung bình 4,0 giao dịch, không cao hơn mức 4,4 của `E05` giữ nguyên. Gần như toàn bộ mức tăng đến từ hai bước cuối, khi `E05/refit` bắt được 12,4 trong 36 giao dịch ở bước 48 và 55,2 trong 56 ở bước 49 (tổng 67,6 trong 71,6 giao dịch bắt được từ bước 43). Tới trước bước 48, mô hình mới tích lũy được 77 ví dụ illicit sau biến động; khoảng trễ này có thể vì mô hình cần đủ ví dụ mới, dù thí nghiệm hiện tại chưa chứng minh nguyên nhân đó. [Theo bước](../reports/rolling_by_step.csv) · [So sánh KTC](../reports/rolling_comparisons.csv)
+
+`E05/retrain` và `E05/refit` nhận cùng lượng nhãn quá khứ, chỉ khác ở việc có học các bước gần nhất hay không. Vì `E05/retrain` để riêng 5 bước mới nhất cho tập validation, mô hình chỉ bắt đầu học dữ liệu từ bước 43 khi chấm bước 49, nên F1 từ bước 43 chỉ đạt 0,182 (bắt được 23,8 giao dịch), kém `E05/refit` 0,296 F1 (KTC 95% của `E05/refit − E05/retrain` là [+0,238, +0,355]). Trước bước 43, `E05/refit` cũng đạt F1 cao hơn `E05` (0,885 so với 0,820; hiệu +0,065, KTC 95% [+0,054, +0,076]). Kết quả bổ sung này không làm thay đổi lựa chọn E05 đã khóa trước khi mở test.
 
 ## 8. Hệ thống phục vụ và kiểm tra tự động
 
@@ -168,7 +187,7 @@ Altman et al. báo F1 lớp rửa tiền trên HI-Small là 63,23% cho XGBoost v
 
 - **Đặc trưng ẩn danh.** Hệ thống chỉ chấm được giao dịch sẵn có trong bộ dữ liệu. Muốn chấm giao dịch mới cần nguồn dữ liệu và cách dựng đặc trưng có thể tái tạo tại thời điểm chấm.
 - **Thông tin phân phối có sẵn trong dữ liệu gốc.** Bên phát hành đã chuẩn hóa trên cả 49 bước. Nên kiểm tra lại trên dữ liệu có thể chuẩn hóa chỉ từ giai đoạn huấn luyện.
-- **Phạm vi quan sát hẹp.** Bước 32 chứa 342 trong 591 giao dịch illicit của validation, và khoảng 77,15% giao dịch toàn bộ dữ liệu chưa có nhãn. Đánh giá cuốn chiếu và bổ sung nhãn sau biến động sẽ cho biết kết quả có lặp lại ở các giai đoạn khác hay không. KTC hiện tại chỉ dùng các bước test đã quan sát. [Nguồn dữ liệu](../data/README.md) · [Hạn chế trong phân tích cuối](../notebooks/05_final_analysis.ipynb)
+- **Phạm vi quan sát hẹp.** Bước 32 chứa 342 trong 591 giao dịch illicit của validation, và khoảng 77,15% giao dịch toàn bộ dữ liệu chưa có nhãn. Thí nghiệm huấn luyện lại sau mỗi bước được làm sau khi đã mở test, giả định nhãn có ngay sau từng bước và kết luận hồi phục chủ yếu dựa trên hai bước cuối với 92 giao dịch illicit. KTC hiện tại chỉ dùng các bước test đã quan sát. [Nguồn dữ liệu](../data/README.md) · [Hạn chế trong phân tích cuối](../notebooks/05_final_analysis.ipynb) · [Thí nghiệm huấn luyện lại](tasks/rolling/README.md)
 - **Điểm validation có phần lạc quan.** Cùng một tập validation được dùng để chọn ngưỡng, chọn mô hình và dừng sớm khi huấn luyện XGBoost và các mạng nơ-ron, còn Random Forest và Logistic Regression chỉ dùng tập train khi huấn luyện. Vì vậy, mức giảm AP của E05 từ 0,988 xuống 0,769 có thể phản ánh cả việc dùng lại validation lẫn thay đổi dữ liệu.
 - **IBM AML chỉ có hai ngày test trên dữ liệu mô phỏng.** Kết quả phản ánh các điều kiện đã quan sát và cần kiểm chứng trên dữ liệu giao dịch thực. API và dashboard vẫn chỉ phục vụ Elliptic.
 
@@ -215,6 +234,8 @@ AP và F1 là trung bình ± độ lệch chuẩn qua seed. Các cột còn lạ
 
 Để tái lập thí nghiệm IBM AML từ dữ liệu HI-Small, mở [notebook IBM AML](../colab/ibm.ipynb) trên Colab và làm theo các bước huấn luyện, kiểm tra lựa chọn đã khóa rồi chấm test.
 
+Thí nghiệm huấn luyện lại sau mỗi bước được chạy lại bằng workflow [rolling](../.github/workflows/rolling.yml) trên GitHub Actions.
+
 Theo [lệnh trong README](../README.md#cách-chạy-lại) để chuẩn bị dữ liệu, huấn luyện, chấm test và tạo `data/serving/` trước khi chạy Compose. Khi dùng Colab, lưu lại môi trường và mang mô hình cùng file dự đoán test của một lượt chạy về chung thư mục gốc. Quy trình gốc kiểm tra sai khác trên validation trước khi mở test. [Huấn luyện lại và chấm test](../colab/week5.sh) · [Đóng gói và đo API](../colab/week6.sh)
 
 Để cập nhật riêng báo cáo từ CSV có sẵn, chạy hai lệnh sau trong môi trường đã cài `.[dev]`.
@@ -237,6 +258,7 @@ python -m pytest tests/test_make_figures.py
 | PSI cục bộ ở bước 41 và 43, PSI tổng hợp ở bước 42 và 43 và trong train | [CSV drift](../reports/final_drift.csv), lấy trung bình `psi` theo `time_step` riêng cho `local_*` và `agg_*`. Khoảng 0,64–1,08 là giá trị nhỏ nhất và lớn nhất của các trung bình theo bước của `agg_*` trong train (bước 1–29). |
 | Chi phí snapshot, độ trễ API, số đo nghiệm thu | [Chi phí suy luận](../reports/inference_cost.csv), [benchmark API](../reports/api_benchmark.csv), [nghiệm thu](tasks/week6/README.md) và [notebook 05](../notebooks/05_final_analysis.ipynb). |
 | IBM AML trong README và báo cáo | [Giao thức, ACH và nghiệm thu](tasks/ibm/README.md), [validation](../reports/ibm_val_summary.csv), [test](../reports/ibm_test_summary.csv), [seed](../reports/ibm_test_runs.csv), [số giao dịch theo ngày](../reports/ibm_test_by_step.csv), [hiệu AP và KTC](../reports/ibm_test_comparisons.csv), [recall theo kiểu](../reports/ibm_test_patterns.csv) và [F1 tham khảo ở Bảng 2](https://arxiv.org/abs/2306.16424). |
+| Thí nghiệm huấn luyện lại trong README và báo cáo | [Giao thức và nghiệm thu](tasks/rolling/README.md), [tổng hợp theo lượt](../reports/rolling_runs.csv), [theo bước](../reports/rolling_by_step.csv) và [hiệu F1 cùng KTC](../reports/rolling_comparisons.csv). |
 | Python, phần cài GPU và cổng Compose trong README | [Cấu hình đóng gói Python](../pyproject.toml), [Dockerfile](../Dockerfile) và [cấu hình Compose](../compose.yaml). |
 
 Các giá trị hiển thị được làm tròn đến chữ số gần nhất từ nguồn.
