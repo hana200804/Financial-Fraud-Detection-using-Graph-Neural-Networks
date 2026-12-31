@@ -22,6 +22,9 @@ VIEWS = {
     "minute_noformat": {"history": "minute", "drop": FORMAT_FEATURES},
     # Learns only laundering outside every described attempt. Rows of attempts are left out.
     "none": {"history": "minute", "only_none": True},
+    # Labels of a day become known this many days late.
+    "delay_1": {"history": "minute", "delay": 1},
+    "delay_3": {"history": "minute", "delay": 3},
 }
 
 
@@ -30,6 +33,22 @@ def read_block(directory: Path, name: str, keys: pd.DataFrame) -> pd.DataFrame:
     if not block[KEYS].equals(keys):
         raise ValueError(f"{name}.parquet and transactions.parquet have different rows")
     return block.drop(columns=KEYS)
+
+
+def xgboost_params(configs: Path) -> dict:
+    import torch
+
+    params = yaml.safe_load((configs / "ibm.yaml").read_text(encoding="utf-8"))["params"]["xgboost"]
+    return {**params, "device": "cuda"} if torch.cuda.is_available() else params
+
+
+def write_scores(root: Path, run: str, scores: pd.DataFrame) -> None:
+    destination = root / "data/predictions/research"
+    destination.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=destination) as staging:
+        path = Path(staging) / f"{run}.parquet"
+        scores.to_parquet(path, index=False)
+        path.replace(destination / path.name)
 
 
 def main(argv=None, root: Path = ROOT) -> None:
@@ -41,22 +60,15 @@ def main(argv=None, root: Path = ROOT) -> None:
     configs = root / "configs"
     research = yaml.safe_load((configs / "research.yaml").read_text(encoding="utf-8"))
     evaluation = yaml.safe_load((configs / "evaluation.yaml").read_text(encoding="utf-8"))
-    params = yaml.safe_load((configs / "ibm.yaml").read_text(encoding="utf-8"))["params"]["xgboost"]
+    params = xgboost_params(configs)
     seeds = args.seeds or evaluation["seeds"]
     score_days = research["folds"]["score_days"]
-
-    import torch
-
-    if torch.cuda.is_available():
-        params = {**params, "device": "cuda"}
 
     data = root / research["replay"]["processed_dir"]
     tx = pd.read_parquet(data / "transactions.parquet", columns=[*KEYS, "label", "attempt"])
     outside_attempts = tx["attempt"].isin(["", "NONE"]).to_numpy()
     day = tx["time_step"].to_numpy()
     base = read_block(data, "tx", tx[KEYS])
-    destination = root / "data/predictions/research"
-    destination.mkdir(parents=True, exist_ok=True)
 
     for view in args.views:
         options = VIEWS[view]
@@ -68,12 +80,13 @@ def main(argv=None, root: Path = ROOT) -> None:
         scored = []
         for score_day in score_days:
             # Nothing from the scored day or later reaches training, early stopping, or the threshold.
-            known = day < score_day
+            last_known = score_day - 1 - options.get("delay", 0)
+            known = day <= last_known
             if options.get("only_none"):
                 known &= outside_attempts
             training = features.loc[known].assign(
                 label=tx.loc[known, "label"],
-                split=np.where(day[known] == score_day - 1, "val", "train"),
+                split=np.where(day[known] == last_known, "val", "train"),
             )
             target = day == score_day
             scores = tx.loc[target, KEYS].copy()
@@ -88,10 +101,7 @@ def main(argv=None, root: Path = ROOT) -> None:
                 )
             scored.append(scores)
             del training
-        with TemporaryDirectory(dir=destination) as staging:
-            path = Path(staging) / f"{view}.parquet"
-            pd.concat(scored).to_parquet(path, index=False)
-            path.replace(destination / path.name)
+        write_scores(root, view, pd.concat(scored))
 
 
 if __name__ == "__main__":
