@@ -30,7 +30,6 @@ Mọi số, mô hình và kết luận của v1 giữ nguyên.
 | Elliptic bước 35–49 | Đã mở ở v1. Chỉ dùng để thăm dò. |
 | IBM HI-Small ngày 1–10 | Đã mở ở v1. Dùng để phát triển và chọn phương pháp. |
 | **IBM LI-Small** | **Niêm phong.** Không ai tải về, kể cả để xem thử, cho tới khi `configs/research_final.yaml` được commit. Chấm đúng một lần, cho R6. |
-| IBM HI-Medium | Dành cho R5 vì có 16 ngày. Chưa dùng cho tới khi có giao thức riêng. |
 
 **Chia theo thời gian (HI-Small).** Chấm từng ngày `d` từ 6 đến 10. Huấn luyện trên ngày 1 đến `d − 2`, dừng sớm trên ngày `d − 1`. Có năm ngày chấm thay vì hai như v1.
 
@@ -64,6 +63,20 @@ So `minute − day_end` (cái giá của việc chấm sớm) và `minute − tx
 
 **Thí nghiệm R3.** 44% giao dịch rửa tiền trong mười ngày đầu là `NONE`, không thuộc vụ nào. Một mô hình phụ chỉ học nhóm này, và nhận 5%, 10% hoặc 20% lượt mở. Mục tiêu ở đây là `NONE`, nên ba điều kiện đảo vai: số `NONE` tìm được tăng ít nhất 5%, cận dưới KTC 95% lớn hơn 0 (bootstrap theo từng giao dịch `NONE`), và số vụ không giảm quá 5%. Tỷ lệ được chọn trên ngày 6–8, kết luận trên ngày 9–10. Kèm theo là phép thử `minute_noformat`: bỏ hình thức thanh toán để xem kết quả có dựa vào dấu vết của bộ sinh dữ liệu không.
 
+**Thí nghiệm R4.** GNN của v1 truyền thông tin trên cả ngày, nên thấy cả giao dịch xảy ra sau. GNN mới chỉ nhận thông tin từ các giao dịch ở phút trước đó, đúng bằng những gì `minute` được biết. So `gnn − minute` và `blend − minute`, trong đó `blend` là trung bình thứ hạng trong ngày của hai mô hình, không có tham số nào để chỉnh. Tám cấu hình được thử một lần trên ngày 1–5 với seed 42, lấy AP cao nhất ở ngày 5, rồi giữ cho mọi ngày và mọi seed.
+
+**Thí nghiệm R5.** Hai câu hỏi tách riêng, đều dùng đầu vào `minute`:
+
+| Tên | Nhãn dùng để huấn luyện khi chấm ngày `d` |
+|---|---|
+| `delay_1`, `delay_3` | như `minute`, nhưng mọi nhãn về trễ 1 hoặc 3 ngày: học tới ngày `d − 2 − trễ`, dừng sớm ở ngày `d − 1 − trễ` |
+| `frozen` | chỉ ngày 1–3, dừng sớm ở ngày 4, không cập nhật nữa |
+| `full` | thêm nhãn thật của mọi giao dịch từ ngày 5 tới `d − 1` |
+| `reviewed` | thêm ngày 5 tới `d − 1`, nhưng chỉ 100 giao dịch được mở mỗi ngày có nhãn thật, phần còn lại bị coi là hợp pháp |
+| `reviewed_random` | như trên, trong đó 95 mở theo điểm và 5 mở ngẫu nhiên |
+
+Bộ HI-Medium (32 triệu giao dịch) không dùng nữa: không đủ RAM cho cách xử lý hiện tại, và mười ngày của HI-Small đủ cho các câu hỏi trên.
+
 **File điểm.** Mỗi lượt chạy là `data/predictions/research/<tên>.parquet`: `tx_id`, `time_step`, rồi mỗi seed một cột `seed_<số>`, chỉ gồm các ngày chấm, cùng thứ tự với `transactions.parquet`. Mọi phần sau đọc và ghi theo dạng này.
 
 ## Các phần và nhánh
@@ -79,8 +92,8 @@ Mỗi phần một nhánh, một pull request. Phần sau bắt đầu khi phầ
 | 2 | Trang hàng đợi trên dashboard | `research-dashboard` | Gemini | [gemini-dashboard.md](gemini-dashboard.md) | đo hàng đợi |
 | 2 | API nhận giao dịch mới và khôi phục trạng thái | `research-api` | Claude | giao sau | bộ phát lại |
 | 3 | Điểm mù và mô hình phụ (R3) | `research-blindspot` | Gemini | [gemini-blindspot.md](gemini-blindspot.md) | R1 |
-| 3 | GNN cho đa đồ thị (R4) | `research-gnn` | Codex | giao sau | R1 |
-| 4 | Nhãn trễ và cập nhật mô hình (R5) | `research-delay` | Codex | giao sau | R1 |
+| 3 | GNN cho đa đồ thị (R4) | `research-gnn` | Codex | [codex-gnn.md](codex-gnn.md) | bộ phát lại |
+| 4 | Nhãn trễ và cập nhật mô hình (R5) | `research-delay` | Claude | (file này) | R1 |
 | 4 | Màn hình điều tra và phản hồi | `research-casework` | Gemini | [gemini-casework.md](gemini-casework.md) | API, R2 |
 | 5 | Mở LI-Small một lần (R6) | `research-final` | Claude | giao sau | R1–R5 |
 | 5 | Tổng quan tài liệu và báo cáo | `research-report` | Codex, Gemini | giao sau | R6 |
