@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 import numpy as np
 import pandas as pd
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Path as PathParam, Query, Response
 from pydantic import BaseModel, Field, NaiveDatetime, StrictInt
 
 from finguard.ibm.columns import CURRENCIES, PAYMENT_FORMATS
@@ -22,9 +22,11 @@ MINUTES_PER_DAY = 1440
 RELATED_WINDOW_MINUTES = 72 * 60
 RELATED_LIMIT = 30
 MAX_REASONS = 5
+MAX_INTEGER = 2**63 - 1  # The largest integer SQLite can hold
 Currency = Literal[tuple(CURRENCIES)]
 PaymentFormat = Literal[tuple(PAYMENT_FORMATS)]
 DecisionValue = Literal["suspicious", "cleared", "needs_more"]
+TxId = Annotated[int, PathParam(ge=0, le=MAX_INTEGER)]
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
     tx_id INTEGER PRIMARY KEY, minute INTEGER NOT NULL, src TEXT NOT NULL, dst TEXT NOT NULL,
@@ -45,8 +47,8 @@ CREATE INDEX IF NOT EXISTS decisions_tx ON decisions (tx_id, id);
 
 
 class NewTransaction(BaseModel):
-    tx_id: StrictInt
-    timestamp: NaiveDatetime
+    tx_id: Annotated[StrictInt, Field(ge=0, le=MAX_INTEGER)]
+    timestamp: Annotated[NaiveDatetime, Field(ge=DAY_ORIGIN)]  # Day 1, so every transaction has a queue
     from_bank: StrictInt
     from_account: Annotated[str, Field(min_length=1, max_length=64)]
     to_bank: StrictInt
@@ -330,7 +332,7 @@ def live_router(store: LiveStore) -> APIRouter:
         response_model=TransactionDetail,
         responses={404: {"description": "Transaction not found or not scored"}},
     )
-    def transaction(tx_id: int):
+    def transaction(tx_id: TxId):
         try:
             return store.transaction(tx_id)
         except KeyError as error:
@@ -342,14 +344,17 @@ def live_router(store: LiveStore) -> APIRouter:
         status_code=201,
         responses={404: {"description": "Transaction not found or not scored"}},
     )
-    def decide(tx_id: int, body: DecisionCreate):
+    def decide(tx_id: TxId, body: DecisionCreate):
         try:
             return store.add_decision(tx_id, body.decision, body.note)
         except KeyError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
 
     @router.get("/queue", response_model=Queue)
-    def queue(day: Annotated[int, Query(ge=1)], k: Annotated[int, Query(ge=1, le=500)] = 100):
+    def queue(
+        day: Annotated[int, Query(ge=1, le=MAX_INTEGER // MINUTES_PER_DAY)],
+        k: Annotated[int, Query(ge=1, le=500)] = 100,
+    ):
         return store.queue(day, k)
 
     return router

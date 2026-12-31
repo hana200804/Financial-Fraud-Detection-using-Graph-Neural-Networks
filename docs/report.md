@@ -185,11 +185,11 @@ Altman et al. báo F1 lớp rửa tiền trên HI-Small là 63,23% cho XGBoost v
 
 ## 10. Hạn chế và hướng tiếp theo
 
-- **Đặc trưng ẩn danh.** Hệ thống chỉ chấm được giao dịch sẵn có trong bộ dữ liệu. Muốn chấm giao dịch mới cần nguồn dữ liệu và cách dựng đặc trưng có thể tái tạo tại thời điểm chấm.
+- **Đặc trưng ẩn danh.** Với Elliptic, hệ thống chỉ chấm được giao dịch sẵn có trong bộ dữ liệu. Phần nghiên cứu sau đó đã thêm API chấm giao dịch mới theo kiểu dữ liệu IBM AML, nơi đặc trưng tính lại được tại thời điểm chấm. [Báo cáo nghiên cứu](research.md)
 - **Thông tin phân phối có sẵn trong dữ liệu gốc.** Bên phát hành đã chuẩn hóa trên cả 49 bước. Nên kiểm tra lại trên dữ liệu có thể chuẩn hóa chỉ từ giai đoạn huấn luyện.
 - **Phạm vi quan sát hẹp.** Bước 32 chứa 342 trong 591 giao dịch illicit của validation, và khoảng 77,15% giao dịch toàn bộ dữ liệu chưa có nhãn. Thí nghiệm huấn luyện lại sau mỗi bước được làm sau khi đã mở test, giả định nhãn có ngay sau từng bước và kết luận hồi phục chủ yếu dựa trên hai bước cuối với 92 giao dịch illicit. KTC hiện tại chỉ dùng các bước test đã quan sát. [Nguồn dữ liệu](../data/README.md) · [Hạn chế trong phân tích cuối](../notebooks/05_final_analysis.ipynb) · [Thí nghiệm huấn luyện lại](tasks/rolling/README.md)
 - **Điểm validation có phần lạc quan.** Cùng một tập validation được dùng để chọn ngưỡng, chọn mô hình và dừng sớm khi huấn luyện XGBoost và các mạng nơ-ron, còn Random Forest và Logistic Regression chỉ dùng tập train khi huấn luyện. Vì vậy, mức giảm AP của E05 từ 0,988 xuống 0,769 có thể phản ánh cả việc dùng lại validation lẫn thay đổi dữ liệu.
-- **IBM AML chỉ có hai ngày test trên dữ liệu mô phỏng.** Kết quả phản ánh các điều kiện đã quan sát và cần kiểm chứng trên dữ liệu giao dịch thực. API và dashboard vẫn chỉ phục vụ Elliptic.
+- **IBM AML chỉ có hai ngày test trên dữ liệu mô phỏng.** Kết quả phản ánh các điều kiện đã quan sát và cần kiểm chứng trên dữ liệu giao dịch thực. Phần nghiên cứu sau đó chấm thêm năm ngày và kiểm tra trên bộ LI-Small. [Báo cáo nghiên cứu](research.md)
 
 ## 11. Phụ lục
 
