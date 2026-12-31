@@ -191,7 +191,7 @@ def snapshot_or_404(store: Store, step: int) -> dict:
     return store.snapshots[step]
 
 
-def create_app(serving_dir: Path) -> FastAPI:
+def create_app(serving_dir: Path, live_dir: Path | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         application.state.store = Store(serving_dir)
@@ -267,7 +267,14 @@ def create_app(serving_dir: Path) -> FastAPI:
             "latency_ms": (perf_counter() - start) * 1000,
         }
 
+    if live_dir is not None:
+        from finguard.api.live import LiveStore, live_router
+
+        application.include_router(live_router(LiveStore(live_dir)))
     return application
 
 
-app = create_app(Path(os.environ.get("FINGUARD_SERVING_DIR", "data/serving")))
+_live_dir = os.environ.get("FINGUARD_LIVE_DIR")
+app = create_app(
+    Path(os.environ.get("FINGUARD_SERVING_DIR", "data/serving")), Path(_live_dir) if _live_dir else None
+)
