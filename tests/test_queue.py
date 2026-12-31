@@ -425,29 +425,12 @@ def test_script_stops_without_writing_when_ap_diverges(tmp_path, elliptic_worksp
         queue_elliptic.main(["--unlock-test"], root=tmp_path)
     assert not (tmp_path / "reports/queue_elliptic.csv").exists()
 
-    # Restore E05, perturb E02 beyond 5e-3 tolerance.
-    ref.loc[mask, "average_precision"] += 2e-4
-    mask_e02 = ref["run"].eq("E02") & ref["seed"].eq(42) & ref["time_step"].eq(43)
-    ref.loc[mask_e02, "average_precision"] -= 6e-3
-    ref.to_csv(ref_path, index=False)
 
-    with pytest.raises(ValueError, match="E02 AP differs"):
-        queue_elliptic.main(["--unlock-test"], root=tmp_path)
-    assert not (tmp_path / "reports/queue_elliptic.csv").exists()
-
-
-def test_script_writes_expected_csv_and_summary_and_allows_e02_tolerance(
+def test_script_writes_expected_csv_and_summary(
     tmp_path, elliptic_workspace, capsys
 ):
     test_nodes = elliptic_workspace
     labelled = test_nodes.loc[test_nodes["label"].isin([0, 1])]
-
-    # Perturb E02 AP by 2e-3 (above E05's 1e-4, within E02's 5e-3).
-    ref_path = tmp_path / "reports/final_test_by_step.csv"
-    ref = pd.read_csv(ref_path)
-    mask_e02 = ref["run"].eq("E02") & ref["seed"].eq(42) & ref["time_step"].eq(35)
-    ref.loc[mask_e02, "average_precision"] -= 2e-3
-    ref.to_csv(ref_path, index=False)
 
     queue_elliptic.main(["--unlock-test"], root=tmp_path)
 
@@ -456,7 +439,7 @@ def test_script_writes_expected_csv_and_summary_and_allows_e02_tolerance(
     result = pd.read_csv(out_path)
     assert result.columns.tolist() == OUTPUT_COLUMNS
     assert "precision" not in result.columns
-    assert set(result["run"]) == {"E02", "E05"}
+    assert set(result["run"]) == {"E05"}
     assert set(result["seed"]) == set(SEEDS)
     assert set(result["policy"]) == {"rank", "threshold", "labelled_only"}
     assert set(result["time_step"]) == {35, 43}

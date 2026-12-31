@@ -22,8 +22,8 @@ else:
     from predict_test import _read_nodes
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNS = ("E02", "E05")
-AP_TOLERANCES = {"E02": 5e-3, "E05": 1e-4}
+RUNS = ("E05",)
+AP_TOLERANCES = {"E05": 1e-4}
 POLICIES = ("rank", "threshold", "labelled_only")
 OUTPUT_COLUMNS = [
     "run",
@@ -108,7 +108,7 @@ def _period_totals(queue_df: pd.DataFrame, primary_k: int, drift_step: int) -> p
 
 def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> None:
     parser = argparse.ArgumentParser(
-        description="Evaluate Elliptic review queues for saved E02 and E05 models."
+        description="Evaluate Elliptic review queues for the saved E05 models."
     )
     parser.add_argument("--unlock-test", action="store_true", help="Allow test-split evaluation")
     args = parser.parse_args(argv)
