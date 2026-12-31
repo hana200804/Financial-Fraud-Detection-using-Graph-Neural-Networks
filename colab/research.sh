@@ -24,7 +24,10 @@ fi
 case "$stage" in
 r1)
     echo "== Train"
-    python scripts/research_train.py | tee logs/research_r1_train.txt
+    python scripts/research_train.py --views tx minute day_end | tee logs/research_r1_train.txt
+    ;;
+format)
+    python scripts/research_train.py --views minute_noformat | tee logs/research_format_train.txt
     ;;
 *)
     echo "Unknown stage: $stage" >&2
