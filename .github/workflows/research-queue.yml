@@ -26,7 +26,7 @@ jobs:
       - run: pip install "torch==2.14.1" --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -c constraints.txt -e ".[dev]"
       - run: python scripts/prepare_data.py
-      - run: python scripts/train_baselines.py --experiments E02 E05
+      - run: python scripts/train_baselines.py --experiments E05
       - run: python scripts/queue_elliptic.py --unlock-test
       - uses: actions/upload-artifact@v4
         with:

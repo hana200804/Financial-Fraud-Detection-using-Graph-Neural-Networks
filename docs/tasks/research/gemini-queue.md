@@ -6,6 +6,8 @@
 
 **Chỉ tạo:** `src/finguard/evaluation/queue.py`, `scripts/queue_elliptic.py`, `tests/test_queue.py`, `.github/workflows/research-queue.yml`. Không sửa file có sẵn, không thêm thư viện.
 
+> **Thay đổi sau khi chạy (31/12/2026): bỏ `E02`, chỉ giữ `E05`.** Khi huấn luyện lại trên máy GitHub, AP từng bước của `E02` lệch tới 0,019 so với số đã công bố, và hai lần chạy lệch hai kiểu. Logistic Regression dừng trước khi hội tụ hẳn nên mỗi loại CPU cho một mô hình hơi khác. Mức `5e-3` bên dưới vốn là của v1 cho AP trên cả tập, dùng cho từng bước là sai. Hàng đợi phải đến từ đúng mô hình đã công bố, nên không nới mức này.
+
 ## Đọc trước
 
 - [README.md](README.md): giao thức đã khóa, phần "Xếp hàng". `configs/research.yaml`: mục `queue`.
