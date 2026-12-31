@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p logs reports
-stage="${1:?usage: colab/research.sh r1}"
+stage="${1:?usage: colab/research.sh r1|r2|r5|format}"
 export PYTHONUNBUFFERED=1
 
 git diff --quiet HEAD -- configs/research.yaml || {
@@ -21,22 +21,41 @@ if [ ! -f data/processed/ibm_replay/day_end.parquet ]; then
     python scripts/replay_prepare.py | tee logs/research_prepare.txt
 fi
 
+# Scores from an earlier stage on this machine are reused.
+train() {
+    for view in "$@"; do
+        [ -f "data/predictions/research/$view.parquet" ] ||
+            python scripts/research_train.py --views "$view" | tee "logs/research_${stage}_train_$view.txt"
+    done
+}
+
+echo "== Run $stage"
 case "$stage" in
 r1)
-    echo "== Train"
-    python scripts/research_train.py --views tx minute day_end | tee logs/research_r1_train.txt
+    train tx minute day_end
+    python scripts/research_evaluate.py r1 | tee logs/research_r1_evaluate.txt
+    ;;
+r2)
+    train minute
+    python scripts/research_policies.py | tee logs/research_r2_evaluate.txt
+    ;;
+r5)
+    train minute delay_1 delay_3
+    for mode in frozen full reviewed reviewed_random; do
+        [ -f "data/predictions/research/$mode.parquet" ] ||
+            python scripts/research_feedback.py --modes "$mode" | tee "logs/research_r5_train_$mode.txt"
+    done
+    python scripts/research_evaluate.py r5 | tee logs/research_r5_evaluate.txt
     ;;
 format)
-    python scripts/research_train.py --views minute_noformat | tee logs/research_format_train.txt
+    train minute minute_noformat
+    python scripts/research_evaluate.py format | tee logs/research_format_evaluate.txt
     ;;
 *)
     echo "Unknown stage: $stage" >&2
     exit 2
     ;;
 esac
-
-echo "== Evaluate $stage"
-python scripts/research_evaluate.py "$stage" | tee "logs/research_${stage}_evaluate.txt"
 
 rm -f "research_$stage.zip"
 zip -qr "research_$stage.zip" reports/research_"$stage"_* logs/research_*
