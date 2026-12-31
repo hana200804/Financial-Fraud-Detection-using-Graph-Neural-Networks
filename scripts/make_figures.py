@@ -13,6 +13,11 @@ from matplotlib.ticker import MaxNLocator
 ROOT = Path(__file__).resolve().parents[1]
 BLUE, ORANGE, GREEN = "#2a78d6", "#eb6834", "#1baf7a"
 INK, GRAY = "#1e293b", "#68758a"
+STYLE = {
+    "font.family": "DejaVu Sans", "font.size": 11, "axes.titleweight": "bold",
+    "axes.labelcolor": INK, "text.color": INK, "xtick.color": INK, "ytick.color": INK,
+    "axes.facecolor": "white", "figure.facecolor": "white",
+}
 NAMES = {
     "E01": "Logistic Regression (local)", "E02": "Logistic Regression (all)",
     "E03": "Random Forest (local)", "E04": "Random Forest (all)",
@@ -47,6 +52,7 @@ SOURCES = (
     "ibm_val_summary",
     "ibm_test_summary",
     "ibm_test_patterns",
+    "rolling_by_step",
 )
 
 
@@ -236,6 +242,52 @@ def plot_edge_ablation(ablation, output):
     save(fig, output, "ablation_val_summary.csv")
 
 
+def plot_rolling(by_step, output):
+    steps = list(range(43, 50))
+    rows = by_step.loc[by_step["time_step"].isin(steps)].copy()
+    rows["detected"] = rows["recall"] * rows["illicit"]
+    detected = rows.groupby(["time_step", "run"])["detected"].mean().unstack().reindex(steps)
+    illicit = rows.groupby("time_step")["illicit"].first().reindex(steps)
+
+    positions = pd.Series(range(len(steps)), dtype=float)
+    width = 0.25
+    series = (
+        (-width, illicit, GRAY, 0.45, "Tổng số"),
+        (0.0, detected["E05"], BLUE, 1.0, "Giữ nguyên mô hình"),
+        (width, detected["E05/refit"], ORANGE, 1.0, "Huấn luyện lại sau mỗi bước"),
+    )
+
+    fig, ax = plt.subplots(figsize=(9, 4.5), layout="constrained")
+    style_axis(ax, "y")
+    max_value = max(illicit.max(), detected[["E05", "E05/refit"]].max().max())
+    for offset, values, color, alpha, label in series:
+        bars = ax.bar(
+            positions + offset, values, width=width, color=color, alpha=alpha, label=label, zorder=3
+        )
+        for bar, value in zip(bars, values):
+            ax.annotate(
+                f"{value:.0f}",
+                (bar.get_x() + bar.get_width() / 2, bar.get_height()),
+                xytext=(0, 4),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=9.5,
+                color=INK,
+            )
+    ax.set(
+        xticks=positions,
+        xticklabels=[str(step) for step in steps],
+        xlabel="Bước thời gian",
+        ylabel="Số giao dịch bất hợp pháp",
+        ylim=(0, max_value * 1.16),
+    )
+    ax.yaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
+    ax.set_title("Huấn luyện lại sau mỗi bước chỉ hồi phục rõ từ bước 48", loc="left", pad=38)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=3, frameon=False, fontsize=10)
+    save(fig, output, "rolling_by_step.csv")
+
+
 def main(root: Path = ROOT) -> None:
     reports = root / "reports"
     for source in SOURCES:
@@ -248,17 +300,14 @@ def main(root: Path = ROOT) -> None:
     )
     output = root / "docs" / "figures"
     output.mkdir(parents=True, exist_ok=True)
-    with plt.rc_context({
-        "font.family": "DejaVu Sans", "font.size": 11, "axes.titleweight": "bold",
-        "axes.labelcolor": INK, "text.color": INK, "xtick.color": INK, "ytick.color": INK,
-        "axes.facecolor": "white", "figure.facecolor": "white",
-    }):
+    with plt.rc_context(STYLE):
         plot_test_ap(validation, data["final_test_summary"], output / "test_ap.png")
         plot_drift(data["final_test_by_step"], output / "drift.png")
         plot_hybrid_leakage(data["final_comparisons"], output / "hybrid_leakage.png")
         plot_edge_ablation(data["ablation_val_summary"], output / "edge_ablation.png")
         plot_ibm_ap(data["ibm_val_summary"], data["ibm_test_summary"], output / "ibm_ap.png")
         plot_ibm_patterns(data["ibm_test_patterns"], output / "ibm_patterns.png")
+        plot_rolling(data["rolling_by_step"], output / "rolling.png")
 
 
 if __name__ == "__main__":

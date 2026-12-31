@@ -47,7 +47,7 @@ Trên IBM AML, chỉ cần thêm 16 đặc trưng tính từ mạng lưới, nh�
 
 ### Mô hình có thể hỏng đột ngột mà không có báo trước
 
-Trên Elliptic, XGBoost bắt được khoảng 756 trong 914 giao dịch bất hợp pháp trước bước thời gian 43, nhưng từ bước đó chỉ còn khoảng 5 trong 169. Theo [Weber et al.](https://arxiv.org/abs/1908.02591), đó là lúc một chợ đen đóng cửa. PSI, chỉ số hay dùng để phát hiện dữ liệu thay đổi, cũng không báo trước: tính trên các đặc trưng mà mô hình dùng, nó chỉ là 0,15 ở bước 43, thấp hơn cả mức 0,24 ở bước 41 khi mô hình vẫn tốt. Vì vậy khi vận hành thật, cần đối chiếu cảnh báo với kết quả điều tra.
+Trên Elliptic, XGBoost bắt được khoảng 756 trong 914 giao dịch bất hợp pháp trước bước thời gian 43, nhưng từ bước đó chỉ còn khoảng 5 trong 169. Theo [Weber et al.](https://arxiv.org/abs/1908.02591), đó là lúc một chợ đen đóng cửa. PSI, chỉ số hay dùng để phát hiện dữ liệu thay đổi, cũng không báo trước: tính trên các đặc trưng mà mô hình dùng, nó chỉ là 0,15 ở bước 43, thấp hơn cả mức 0,24 ở bước 41 khi mô hình vẫn tốt. Vì vậy khi vận hành thật, cần đối chiếu cảnh báo với kết quả điều tra. Khi thử huấn luyện lại mô hình sau mỗi bước với nhãn mới, số giao dịch bất hợp pháp bắt được từ bước 43 tăng từ khoảng 5 lên khoảng 72 trong 169. Tuy nhiên, năm bước đầu hầu như không đổi và sự hồi phục chỉ hiện rõ từ bước 48, có thể vì mô hình cần tích lũy đủ ví dụ mới.
 
 ![AP của bốn mô hình trên Elliptic theo thời gian, cùng rơi xuống gần 0 tại bước 43.](docs/figures/drift.png)
 
@@ -152,4 +152,4 @@ Dự án này kiểm chứng lại bằng một quy trình chung cho cả hai b�
 
 ## Giấy phép
 
-Mã nguồn được phát hành theo [giấy phép MIT](LICENSE). Hai bộ dữ liệu Elliptic Bitcoin và IBM AML tuân theo điều khoản của bên phát hành và không nằm trong kho mã nguồn này.
+Mã nguồn được phát hành theo [giấy phép MIT](LICENSE). Hai bộ dữ liệu không nằm trong kho mã nguồn này và có giấy phép riêng: [Elliptic](https://www.kaggle.com/datasets/ellipticco/elliptic-data-set) theo CC BY-NC-ND 4.0 (phi thương mại, không phát hành bản đã chỉnh sửa), [IBM AML](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml) theo CDLA-Sharing 1.0.

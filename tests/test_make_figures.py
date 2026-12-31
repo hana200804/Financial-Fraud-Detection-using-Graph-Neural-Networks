@@ -62,13 +62,25 @@ def report_root(tmp_path):
             ]
             for run, recall in scores.items()
         ]),
+        "rolling_by_step": pd.DataFrame([
+            {
+                "run": run,
+                "seed": seed,
+                "time_step": step,
+                "illicit": 20 if step < 48 else 40,
+                "recall": 0.05 if run == "E05" else (0.05 if step < 48 else 0.75),
+            }
+            for run in ("E05", "E05/retrain", "E05/refit")
+            for step in range(35, 50)
+            for seed in (42, 123)
+        ]),
     }
     for name, rows in tables.items():
         rows.to_csv(reports / f"{name}.csv", index=False)
     return tmp_path
 
 
-def test_make_figures_writes_six_pngs(report_root):
+def test_make_figures_writes_seven_pngs(report_root):
     main(root=report_root)
 
     pngs = {path.name: path for path in (report_root / "docs/figures").glob("*.png")}
@@ -79,6 +91,7 @@ def test_make_figures_writes_six_pngs(report_root):
         "edge_ablation.png",
         "ibm_ap.png",
         "ibm_patterns.png",
+        "rolling.png",
     }
     for path in pngs.values():
         assert path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
@@ -86,7 +99,13 @@ def test_make_figures_writes_six_pngs(report_root):
 
 @pytest.mark.parametrize(
     "filename",
-    ["final_comparisons.csv", "ibm_val_summary.csv", "ibm_test_summary.csv", "ibm_test_patterns.csv"],
+    [
+        "final_comparisons.csv",
+        "ibm_val_summary.csv",
+        "ibm_test_summary.csv",
+        "ibm_test_patterns.csv",
+        "rolling_by_step.csv",
+    ],
 )
 def test_make_figures_names_missing_csv(report_root, filename):
     missing = report_root / "reports" / filename

@@ -82,4 +82,4 @@ Claude sửa thêm hai chỗ nhỏ khi duyệt: viết lại một câu về PSI
 - PyArrow, python-dateutil và MarkupSafe có hai phiên bản khác nhau giữa các job của PR #21. Chọn bản đã qua cả bộ test và bài huấn luyện lại E05.
 - Ba gói chỉ có trên Windows lấy theo `.venv` đang chạy được, vì log Linux không ghi.
 - Colab không dùng `constraints.txt`, vì máy ở đó có sẵn Torch GPU và phiên bản Python khác.
-- Chưa kiểm tra: cài sạch từ đầu trên một máy Windows bằng `constraints.txt`.
+- Cài sạch trên Windows bằng `constraints.txt` đã được kiểm tra ở đợt 3 ([PR #23](https://github.com/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/pull/23)): 278 test qua trên cả Linux và Windows.
