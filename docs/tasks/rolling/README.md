@@ -11,7 +11,7 @@ Báo cáo để ngỏ câu hỏi này ở mục hạn chế. Weber et al. (2019)
 | Phần | Người làm | Đề bài |
 |---|---|---|
 | Script, test, lượt chạy trên GitHub Actions | Gemini | [gemini-rolling.md](gemini-rolling.md) |
-| Hình và phần viết trong báo cáo | Gemini | giao sau khi có kết quả |
+| Hình và phần viết trong báo cáo | Gemini | [gemini-report.md](gemini-report.md) |
 | Giao thức, duyệt, chạy, nghiệm thu, mở PR | Claude | (file này) |
 
 ## Giao thức (khóa trước khi chạy)
@@ -40,3 +40,28 @@ Chấm từng bước `t` từ 35 đến 49. Ba cách dùng nhãn:
 
 - `E05` trong thí nghiệm này phải khớp từng bước với `reports/final_test_by_step.csv`, lệch không quá 0,0001. Lệch hơn thì script dừng, không ghi kết quả.
 - Test tự động chứng minh không lần huấn luyện nào chạm tới bước đang chấm hoặc bước sau đó.
+
+## Kết quả (nghiệm thu 31/12/2026)
+
+[Lượt chạy](https://github.com/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/actions/runs/52782584355) trên GitHub Actions mất khoảng 10 phút. `E05` khớp số đã công bố ở mọi bước và mọi seed, lệch 0.
+
+| Từ bước 43 (169 illicit), trung bình 5 seed | F1 | Bắt được | Cảnh báo |
+|---|---:|---:|---:|
+| `E05` | 0,037 | 5,4 | 126,6 |
+| `E05/retrain` | 0,182 | 23,8 | 91,2 |
+| `E05/refit` | 0,478 | 71,6 | 130,6 |
+
+**Chỉ số chính:** `E05/refit − E05` là +0,441 F1, KTC 95% [+0,373, +0,505]. Cả khoảng nằm trên 0, nên theo quy tắc đã khóa: huấn luyện lại **có giúp**.
+
+**Nhưng sự hồi phục đến muộn.** Số illicit bắt được từng bước:
+
+| Bước | 43 | 44 | 45 | 46 | 47 | 48 | 49 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Tổng số | 24 | 24 | 5 | 2 | 22 | 36 | 56 |
+| `E05` | 0,0 | 3,4 | 0,0 | 1,0 | 0,0 | 0,0 | 1,0 |
+| `E05/refit` | 0,0 | 3,0 | 0,0 | 1,0 | 0,0 | 12,4 | 55,2 |
+
+- Trong 71,6 giao dịch bắt được, 67,6 thuộc bước 48 và 49. Ở bước 43–47, huấn luyện lại không tốt hơn giữ nguyên.
+- Tới bước 48, mô hình mới có 77 ví dụ illicit từ sau biến động. Có thể đây là lý do, nhưng thí nghiệm này không chứng minh điều đó.
+- KTC lấy mẫu lại giao dịch trong các bước đã quan sát. Nó không cho biết kết quả có lặp lại ở một biến động khác hay không.
+- Trước bước 43, `E05/refit` cũng cao hơn: F1 0,885 so với 0,820.
