@@ -129,7 +129,7 @@ def evaluate(tx, scores, config):
     if not seeds:
         raise ValueError("The score file must include at least one seed")
     policies = [("transaction", None)] + [
-        (policy, m) for policy in POLICIES[1:] for m in settings["per_group"]
+        (policy, m) for policy in settings.get("names", POLICIES[1:]) for m in settings["per_group"]
     ]
 
     select_days, confirm_days = settings["select_days"], settings["confirm_days"]

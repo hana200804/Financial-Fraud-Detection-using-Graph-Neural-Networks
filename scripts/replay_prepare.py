@@ -1,4 +1,4 @@
-"""Prepare point-in-time feature views for the IBM HI-Small research replay."""
+"""Prepare point-in-time feature views for the IBM research replay."""
 
 from __future__ import annotations
 
@@ -38,10 +38,10 @@ def peak_memory() -> str:
     return f"{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MiB"
 
 
-def _case_counts(tx: pd.DataFrame, raw_dir: Path, max_day: int) -> dict[str, int]:
+def _case_counts(tx: pd.DataFrame, raw_dir: Path, dataset: str, max_day: int) -> dict[str, int]:
     attempts = tx["attempt"]
     in_attempts = attempts.ne("") & attempts.ne("NONE")
-    patterns = load_patterns(raw_dir)
+    patterns = load_patterns(raw_dir, dataset)
     cutoff = DAY_ORIGIN + pd.Timedelta(days=max_day)
     return {
         "attempts": attempts.loc[in_attempts].nunique(),
@@ -96,6 +96,7 @@ def prepare(root: Path = ROOT) -> None:
     research = yaml.safe_load((root / "configs/research.yaml").read_text(encoding="utf-8"))
     replay = research["replay"]
     raw_dir = root / ibm["raw_dir"]
+    dataset = ibm.get("dataset", "HI-Small")
     output = root / replay["processed_dir"]
     first_fit, last_fit = replay["amount_fit"]
     max_day = max(research["folds"]["score_days"])
@@ -104,18 +105,18 @@ def prepare(root: Path = ROOT) -> None:
     timings: dict[str, float] = {}
 
     start = perf_counter()
-    download(raw_dir)
+    download(raw_dir, dataset)
     timings["download"] = perf_counter() - start
 
     start = perf_counter()
-    tx = load_transactions(raw_dir, split)
+    tx = load_transactions(raw_dir, split, dataset)
     counts = {
         "transactions": int(tx.attrs["raw_transactions"]),
         "accounts": int(tx.attrs["raw_accounts"]),
         "kept": len(tx),
     }
     validate_expected(counts, ibm.get("expected"))
-    cases = _case_counts(tx, raw_dir, max_day)
+    cases = _case_counts(tx, raw_dir, dataset, max_day)
     timings["load_validate_and_count_cases"] = perf_counter() - start
 
     start = perf_counter()
