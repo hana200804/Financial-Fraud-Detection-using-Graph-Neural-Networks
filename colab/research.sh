@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p logs reports
-stage="${1:?usage: colab/research.sh r1|r2|r5|format}"
+stage="${1:?usage: colab/research.sh r1|r2|r3|r5|format}"
 export PYTHONUNBUFFERED=1
 
 git diff --quiet HEAD -- configs/research.yaml || {
@@ -38,6 +38,10 @@ r1)
 r2)
     train minute
     python scripts/research_policies.py | tee logs/research_r2_evaluate.txt
+    ;;
+r3)
+    train minute none
+    python scripts/research_blindspot.py | tee logs/research_r3_evaluate.txt
     ;;
 r5)
     train minute delay_1 delay_3
