@@ -53,20 +53,26 @@ Trên Elliptic, XGBoost bắt được khoảng 756 trong 914 giao dịch bất 
 
 ## Nghiên cứu tiếp: mỗi ngày chỉ xem được 100 giao dịch
 
-Trong thực tế, câu hỏi của đội điều tra là: **với 100 lượt xem mỗi ngày, tìm ra được bao nhiêu vụ rửa tiền?** Để trả lời, dự án phát lại dữ liệu IBM AML theo từng phút, như lúc vận hành thật, rồi đếm số vụ tìm được trong 5 ngày. Có 276 vụ để tìm.
+Trong thực tế, câu hỏi của đội điều tra là: **với 100 lượt xem mỗi ngày, tìm ra được bao nhiêu vụ rửa tiền?** Để trả lời, dự án phát lại dữ liệu theo từng phút, như lúc vận hành thật, rồi đếm số vụ tìm được trong 5 ngày.
 
-| Câu hỏi | Số vụ tìm được | Trả lời |
-|---|:---:|---|
-| Biết lịch sử của tài khoản có giúp không? | **148** so với 74 | Có, gấp đôi |
-| Chấm ngay khi giao dịch đến có thua chờ tới cuối ngày không? | 148 so với 148 | Chưa thấy khác biệt |
-| Thay XGBoost bằng GNN có hơn không? | 134 so với 148 | Không, với cấu hình GNN đã thử |
-| Cập nhật mô hình mỗi ngày có hơn giữ nguyên không? | 149 so với 162 | Không, nhưng tìm được nhiều vụ hơn khi xem 500 giao dịch |
+Mọi thử nghiệm được làm trên bộ HI-Small trước. Sau đó, các kết luận và điều kiện chấm được khóa lại, rồi mới mở bộ **LI-Small** đúng một lần để kiểm tra.
 
-**Điều đáng chú ý nhất:** điểm AP cao hơn chưa chắc tìm được nhiều vụ hơn. Khi ít lượt xem, mô hình có AP cao hơn có thể dồn lượt vào nhiều giao dịch của cùng một vụ, nên bỏ lỡ các vụ khác.
+| Câu hỏi | HI-Small<br>276 vụ | LI-Small<br>84 vụ | Kết luận |
+|---|:---:|:---:|---|
+| Biết lịch sử của tài khoản có giúp không? | **148** so với 74 | **58** so với 26 | **Có, hơn hẳn trên cả hai bộ** |
+| Thay XGBoost bằng GNN có hơn không? | 134 so với 148 | 51 so với 58 | Không, với cấu hình GNN đã thử |
+| Chấm ngay khi giao dịch đến có thua chờ tới cuối ngày không? | 148 so với 148 | 58 so với 62 | Chưa rõ, có thể mất một ít |
+| Cập nhật mô hình mỗi ngày có hơn giữ nguyên không? | 149 so với 162 | 56 so với 50 | Hai bộ trả lời ngược nhau |
+| Bỏ thông tin hình thức thanh toán có sao không? | 146 so với 148 | 41 so với 58 | Tùy bộ: LI-Small mất 28% số vụ |
 
-![Chênh lệch số vụ tìm được của từng phép so, kèm khoảng tin cậy.](docs/figures/research_comparisons.png)
+**Hai điều rút ra:**
 
-Câu hỏi và cách chấm được ghi lại trước khi chạy. Cách làm, các thử nghiệm không thành công và nguồn của từng con số nằm trong [báo cáo nghiên cứu](docs/research.md).
+- **Kết luận từ một bộ dữ liệu dễ sai.** Trong bảy kết luận từ HI-Small, ba cái không đạt điều kiện trên LI-Small và một cái đảo chiều. Nếu không giữ riêng một bộ để kiểm tra, dự án đã báo cáo sai.
+- **Điểm AP cao hơn chưa chắc tìm được nhiều vụ hơn.** Khi ghép GNN với XGBoost, AP tăng trên cả hai bộ nhưng số vụ không tăng. Mô hình ghép mở nhiều giao dịch hơn của cùng một vụ.
+
+![Chênh lệch số vụ của từng phép so trên hai bộ dữ liệu, kèm khoảng tin cậy.](docs/figures/research_final.png)
+
+Cách làm, các thử nghiệm không thành công và nguồn của từng con số nằm trong [báo cáo nghiên cứu](docs/research.md).
 
 ## Dashboard và API
 
