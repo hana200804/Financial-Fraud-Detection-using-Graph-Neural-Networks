@@ -10,6 +10,7 @@ FINAL = {
     "ibm": {"dataset": "LI-Small", "expected": None},
     "research": {"policies": {"names": ["cap"], "per_group": [2]}, "queue": {"primary_k": 50}},
     "views": ["minute", "none"],
+    "modes": ["full"],
     "steps": ["policies", "blindspot"],
     "evaluate": ["r1"],
 }
@@ -45,6 +46,7 @@ def repository(tmp_path, monkeypatch):
 
     monkeypatch.setattr(research_final.replay_prepare, "prepare", record("prepare"))
     monkeypatch.setattr(research_final.research_train, "main", record("train"))
+    monkeypatch.setattr(research_final.research_feedback, "main", record("feedback"))
     monkeypatch.setattr(research_final.research_evaluate, "main", record("evaluate", "research_r1_runs.csv"))
     monkeypatch.setattr(research_final.research_policies, "main", record("policies", "research_r2_policies.csv"))
     monkeypatch.setattr(research_final.research_blindspot, "main", record("blindspot"))
@@ -71,7 +73,7 @@ def test_the_locked_procedure_runs_once_in_its_own_workspace(repository):
     git("commit", "-q", "-m", "lock")
     research_final.main(root=root)
     assert steps == [
-        ("prepare",), ("train", "--views", "minute"), ("train", "--views", "none"),
+        ("prepare",), ("train", "--views", "minute"), ("train", "--views", "none"), ("feedback", "--modes", "full"),
         ("evaluate", "r1"), ("policies",), ("blindspot",),
     ]
     workspace = root / "data/processed/final/configs"

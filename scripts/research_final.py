@@ -7,11 +7,14 @@ from pathlib import Path
 import yaml
 
 if __package__:
-    from . import replay_prepare, research_blindspot, research_evaluate, research_policies, research_train
+    from . import (
+        replay_prepare, research_blindspot, research_evaluate, research_feedback, research_policies, research_train,
+    )
 else:
     import replay_prepare
     import research_blindspot
     import research_evaluate
+    import research_feedback
     import research_policies
     import research_train
 
@@ -55,9 +58,10 @@ def main(root: Path = ROOT) -> None:
 
     if not (workspace / "data/processed/ibm_replay/minute.parquet").exists():
         replay_prepare.prepare(root=workspace)
-    for view in final["views"]:
-        if not (workspace / f"data/predictions/research/{view}.parquet").exists():
-            research_train.main(["--views", view], root=workspace)
+    for script, flag, runs in ((research_train, "--views", final["views"]), (research_feedback, "--modes", final["modes"])):
+        for run in runs:
+            if not (workspace / f"data/predictions/research/{run}.parquet").exists():
+                script.main([flag, run], root=workspace)
     if "gnn" in final["steps"]:
         import research_gnn
 
