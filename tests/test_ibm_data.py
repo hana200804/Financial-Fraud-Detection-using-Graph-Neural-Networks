@@ -251,6 +251,10 @@ def test_patterns_all_eight_types_duplicates_none_and_dropped_day(tmp_path):
     assert by_tx_id.loc[11, "pattern"] == "NONE"
     assert by_tx_id.loc[12, "pattern"] == ""
 
+    # Each BEGIN block has its own number, so two attempts of the same type stay apart.
+    expected = [str(number) for number in range(1, 11)] + ["NONE", "NONE", ""]
+    assert by_tx_id["attempt"].sort_index().tolist() == expected
+
 
 def test_patterns_match_bank_codes_across_leading_zero_variants(tmp_path):
     csv_rows = [
