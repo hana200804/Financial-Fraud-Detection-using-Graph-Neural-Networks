@@ -13,3 +13,9 @@ replay:
   windows: {1h: 60, 24h: 1440, 72h: 4320}  # Minutes of history before the scoring moment
 
 bootstrap: {samples: 1000, seed: 42}
+
+# Pairs are a - b. Added per question, always before that question is run.
+comparisons:
+  r1:
+    - {a: minute, b: day_end}  # What scoring at once costs
+    - {a: minute, b: tx}  # What history adds
