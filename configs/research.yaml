@@ -1,0 +1,15 @@
+# Research phase: locked before its first run. Protocol: docs/tasks/research/README.md.
+queue:
+  k: [20, 50, 100, 200, 500]
+  primary_k: 100  # Transactions an investigator can open per day (IBM) or per time step (Elliptic)
+
+# Day d is scored by a model trained on days 1 to d-2. Day d-1 stops the training early.
+folds:
+  score_days: [6, 7, 8, 9, 10]
+
+replay:
+  processed_dir: data/processed/ibm_replay
+  amount_fit: [1, 4]  # The training days of the first fold, so no fold sees later amounts
+  windows: {1h: 60, 24h: 1440, 72h: 4320}  # Minutes of history before the scoring moment
+
+bootstrap: {samples: 1000, seed: 42}

@@ -140,10 +140,11 @@ def _factorize_accounts(
 
 
 def load_patterns(raw_dir: Path) -> pd.DataFrame:
-    """Parse HI-Small_Patterns.txt into one row per transaction with its pattern label."""
+    """Parse HI-Small_Patterns.txt into one row per transaction with its pattern and attempt number."""
     path = Path(raw_dir) / _PATTERNS_FILE
     rows: list[list[str]] = []
     current_pattern: str | None = None
+    attempt = 0
 
     with path.open("r", encoding="utf-8", newline="") as handle:
         for line_no, raw_line in enumerate(handle, start=1):
@@ -163,6 +164,7 @@ def load_patterns(raw_dir: Path) -> pd.DataFrame:
                         f"{_PATTERNS_FILE}:{line_no}: invalid pattern name {pattern_name!r}"
                     )
                 current_pattern = pattern_name
+                attempt += 1
                 continue
 
             if _END_RE.match(line):
@@ -181,12 +183,12 @@ def load_patterns(raw_dir: Path) -> pd.DataFrame:
                 raise ValueError(
                     f"{_PATTERNS_FILE}:{line_no}: expected 11 fields, found {len(fields)}: {line!r}"
                 )
-            rows.append([*(field.strip() for field in fields), current_pattern])
+            rows.append([*(field.strip() for field in fields), current_pattern, attempt])
 
     if current_pattern is not None:
         raise ValueError(f"{_PATTERNS_FILE}: unclosed pattern block {current_pattern!r}")
 
-    df = pd.DataFrame(rows, columns=[*_FIELD_COLUMNS, "pattern"])
+    df = pd.DataFrame(rows, columns=[*_FIELD_COLUMNS, "pattern", "attempt"])
     try:
         df["timestamp"] = _parse_timestamps(df["timestamp"])
         df["from_bank"] = df["from_bank"].astype("int64")
@@ -354,9 +356,13 @@ def load_transactions(raw_dir: Path, split: dict) -> pd.DataFrame:
 
     patterns = load_patterns(raw_dir)
     tx["pattern"] = attach_patterns(tx, patterns, max_day=max_day)
+    # Same matching, but with the number of the BEGIN block. Only for scoring, never a model input.
+    attempts = patterns.assign(pattern=patterns["attempt"].astype(str))
+    tx["attempt"] = attach_patterns(tx, attempts, max_day=max_day)
 
     ordered_cols = [
         *TRANSACTION_COLUMNS,
+        "attempt",
         "from_bank",
         "from_account",
         "to_bank",

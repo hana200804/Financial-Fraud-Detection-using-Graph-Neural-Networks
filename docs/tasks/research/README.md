@@ -1,0 +1,92 @@
+# Nghiên cứu: xếp hàng điều tra theo thời gian
+
+**Câu hỏi chính:** khi mỗi ngày chỉ mở được 100 giao dịch, và lúc chấm chỉ biết những gì đã xảy ra trước đó, cách xếp hạng nào giúp tìm ra nhiều vụ rửa tiền khác nhau nhất?
+
+Phiên bản 1 (`v1.0`) trả lời "mô hình nào xếp hạng tốt hơn". Phiên bản này đi tiếp ba chỗ mà v1 chưa làm:
+
+- **Ngân sách điều tra.** AP và F1 không cho biết người điều tra mở 100 giao dịch thì thấy gì. Từ bước 43 trên Elliptic, 700 cảnh báo đầu của E05 (seed 42, 100 mỗi bước) không có giao dịch illicit đã biết nào: 689 chưa có nhãn, 11 hợp pháp.
+- **Thời điểm chấm.** IBM AML ở v1 chấm cuối ngày, nên giao dịch lúc 9 giờ được dùng cả thông tin của buổi chiều. Hệ thống chấm ngay khi giao dịch tới không có thông tin đó.
+- **Đơn vị điều tra.** Mười giao dịch của cùng một vụ là một phát hiện, không phải mười.
+
+Mọi số, mô hình và kết luận của v1 giữ nguyên.
+
+## Câu hỏi nghiên cứu
+
+| Mã | Câu hỏi |
+|---|---|
+| R1 | Chấm ngay từng phút mất bao nhiêu phát hiện so với chấm cuối ngày? |
+| R2 | Xếp theo giao dịch, tài khoản hay cụm giao dịch thì tìm ra nhiều vụ hơn với cùng số lượt mở? |
+| R3 | Dành một phần lượt mở cho mô hình phụ có bù được điểm mù không? |
+| R4 | GNN có thêm gì khi so với XGBoost có cùng lịch sử? |
+| R5 | Nhãn về trễ và mô hình cũ dần thì nên cập nhật thế nào? |
+| R6 | Kết luận có đứng vững trên một bộ dữ liệu chưa từng mở không? |
+
+## Giao thức (khóa trước lượt chạy đầu tiên)
+
+**Vai trò của dữ liệu**
+
+| Dữ liệu | Vai trò |
+|---|---|
+| Elliptic bước 35–49 | Đã mở ở v1. Chỉ dùng để thăm dò. |
+| IBM HI-Small ngày 1–10 | Đã mở ở v1. Dùng để phát triển và chọn phương pháp. |
+| **IBM LI-Small** | **Niêm phong.** Không ai tải về, kể cả để xem thử, cho tới khi `configs/research_final.yaml` được commit. Chấm đúng một lần, cho R6. |
+| IBM HI-Medium | Dành cho R5 vì có 16 ngày. Chưa dùng cho tới khi có giao thức riêng. |
+
+**Chia theo thời gian (HI-Small).** Chấm từng ngày `d` từ 6 đến 10. Huấn luyện trên ngày 1 đến `d − 2`, dừng sớm trên ngày `d − 1`. Có năm ngày chấm thay vì hai như v1.
+
+**Xếp hàng.** Trong mỗi ngày, xếp mọi giao dịch theo điểm giảm dần, hòa điểm thì `tx_id` nhỏ đứng trước, lấy `K` giao dịch đầu. `K` chính là 100, các mức 20, 50, 200, 500 để xem độ nhạy. Danh sách của một ngày không dùng thông tin của ngày sau.
+
+**Chỉ số chính:** số vụ khác nhau có ít nhất một giao dịch được mở, cộng qua năm ngày chấm, mỗi vụ đếm một lần, trung bình 5 seed. Một vụ là một khối `BEGIN … END` trong tệp mô tả của IBM.
+
+**Chỉ số đi kèm:** số giao dịch rửa tiền được mở, riêng nhóm `NONE` (không thuộc vụ nào trong tệp mô tả), AP từng ngày. Mã vụ, kiểu vụ và nhãn chỉ dùng để chấm, không bao giờ là đầu vào.
+
+**Khoảng tin cậy.** Bootstrap ghép cặp theo vụ: lấy mẫu lại các vụ có mặt trong năm ngày chấm, 1.000 lần, seed 42, giữ nguyên danh sách đã mở. Khoảng này không đo được biến động giữa các ngày, nên luôn ghi kèm kết quả từng ngày.
+
+**Khi nào gọi là "tốt hơn".** Đủ cả ba điều kiện, nếu không thì ghi "chưa đủ bằng chứng":
+
+1. Số vụ tăng ít nhất 5% so với đối chứng.
+2. Cận dưới KTC 95% của hiệu lớn hơn 0.
+3. Số giao dịch `NONE` tìm được không giảm quá 5%.
+
+Kết quả âm được báo như kết quả dương. Siêu tham số XGBoost và GNN giữ như v1, trừ khi đề bài của một phần ghi rõ ngân sách tìm tham số trước khi chạy.
+
+**Thí nghiệm R1.** Ba bộ đầu vào, cùng mô hình XGBoost, cùng xếp hàng một lần vào cuối ngày để chỉ khác nhau ở thông tin lúc chấm:
+
+| Tên | Đầu vào |
+|---|---|
+| `tx` | 42 đặc trưng của riêng giao dịch |
+| `minute` | thêm 45 đặc trưng lịch sử, chỉ tính từ các phút trước phút của giao dịch |
+| `day_end` | thêm chính 45 đặc trưng đó, tính tới hết ngày |
+
+So `minute − day_end` (cái giá của việc chấm sớm) và `minute − tx` (giá trị của lịch sử).
+
+## Các phần và nhánh
+
+Mỗi phần một nhánh, một pull request. Phần sau bắt đầu khi phần nó cần đã merge.
+
+| Đợt | Phần | Nhánh | Người làm | Đề bài | Cần trước |
+|---|---|---|---|---|---|
+| 1 | Giao thức, mã vụ, thí nghiệm R1 | `research-views` | Claude | (file này) | |
+| 1 | Bộ phát lại từng phút | `research-replay` | Codex | [codex-replay.md](codex-replay.md) | |
+| 1 | Đo hàng đợi, áp dụng cho Elliptic | `research-queue` | Gemini | [gemini-queue.md](gemini-queue.md) | |
+| 2 | Xếp theo tài khoản và cụm (R2) | `research-cases` | Codex | giao sau | đợt 1 |
+| 2 | Trang hàng đợi trên dashboard | `research-dashboard` | Gemini | giao sau | đo hàng đợi |
+| 2 | API nhận giao dịch mới và khôi phục trạng thái | `research-api` | Claude | giao sau | bộ phát lại |
+| 3 | Điểm mù và mô hình phụ (R3) | `research-blindspot` | Gemini | giao sau | R1 |
+| 3 | GNN cho đa đồ thị (R4) | `research-gnn` | Codex | giao sau | R1 |
+| 4 | Nhãn trễ và cập nhật mô hình (R5) | `research-delay` | Codex | giao sau | R1 |
+| 4 | Màn hình điều tra và phản hồi | `research-casework` | Gemini | giao sau | API, R2 |
+| 5 | Mở LI-Small một lần (R6) | `research-final` | Claude | giao sau | R1–R5 |
+| 5 | Tổng quan tài liệu và báo cáo | `research-report` | Codex, Gemini | giao sau | R6 |
+
+**Để sau, chỉ làm khi kết quả cho thấy cần:** bộ sinh dữ liệu khác (Tide), đồ thị từng ngân hàng, Elliptic++ và Elliptic2, thử với người dùng thật, tóm tắt bằng AI, Kafka, cơ sở dữ liệu đồ thị, Kubernetes, phân quyền để đưa ra ngoài máy cá nhân.
+
+Kế hoạch này rút từ bản đề xuất 40 đầu việc ngày 30/12/2026. Các bài báo năm 2026 mà bản đó dẫn chưa được kiểm tra lại, nên chưa được trích ở đây.
+
+## Quy ước chung
+
+- Code nghiên cứu nằm trong file mới. Chỉ sửa code v1 khi đề bài ghi rõ, và kết quả v1 không được đổi.
+- File cấu hình `configs/research.yaml` đã khóa. Muốn đổi thì hỏi Claude, và phải đổi trước khi chạy.
+- Không chạy dữ liệu thật hay huấn luyện trên máy người dùng. Chạy trên GitHub Actions hoặc Colab.
+- Trên máy người dùng, Windows chặn `xgboost.dll`. Không tìm cách vượt qua.
+- Không commit, không push. Claude duyệt, commit và mở pull request.
