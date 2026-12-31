@@ -1161,7 +1161,7 @@ class CaseworkFakeClient(FakeFinGuardClient):
         self._txs: dict[int, dict[str, Any]] = {
             2001: {
                 "tx_id": 2001,
-                "timestamp": "2022-09-06T09:15:00",
+                "timestamp": "2022-09-10T09:15:00",
                 "from_bank": 10,
                 "from_account": "ACC1",
                 "to_bank": 20,
@@ -1170,7 +1170,7 @@ class CaseworkFakeClient(FakeFinGuardClient):
                 "payment_currency": "US Dollar",
                 "receiving_currency": "US Dollar",
                 "payment_format": "Wire",
-                "day": 6,
+                "day": 10,
                 "score": 0.9412,
                 "rank": 1,
                 "reasons": [
@@ -1180,14 +1180,14 @@ class CaseworkFakeClient(FakeFinGuardClient):
                 "related": [
                     {
                         "tx_id": 1990,
-                        "timestamp": "2022-09-06T08:00:00",
+                        "timestamp": "2022-09-10T08:00:00",
                         "src": "10:ACC1",
                         "dst": "30:ACC3",
                         "score": 0.44,
                     },
                     {
                         "tx_id": 1980,
-                        "timestamp": "2022-09-05T14:20:00",
+                        "timestamp": "2022-09-09T14:20:00",
                         "src": "40:ACC4",
                         "dst": "20:ACC2",
                         "score": None,
@@ -1196,7 +1196,7 @@ class CaseworkFakeClient(FakeFinGuardClient):
             },
             2002: {
                 "tx_id": 2002,
-                "timestamp": "2022-09-06T11:40:00",
+                "timestamp": "2022-09-10T11:40:00",
                 "from_bank": 15,
                 "from_account": "ACC9",
                 "to_bank": 15,
@@ -1205,7 +1205,7 @@ class CaseworkFakeClient(FakeFinGuardClient):
                 "payment_currency": "Euro",
                 "receiving_currency": "US Dollar",
                 "payment_format": "ACH",
-                "day": 6,
+                "day": 10,
                 "score": 0.8735,
                 "rank": 2,
                 "reasons": [
@@ -1219,7 +1219,7 @@ class CaseworkFakeClient(FakeFinGuardClient):
     def live_queue(self, day: int, k: int = 100) -> dict[str, Any]:
         if not self.v2_enabled:
             raise client.ApiHttpError(404, "Not Found")
-        if day != 6:
+        if day != 10:
             return {"day": day, "k": k, "received": 0, "items": []}
         items = []
         for tx_id in (2001, 2002)[:k]:
