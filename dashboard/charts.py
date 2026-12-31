@@ -1022,3 +1022,296 @@ def build_drift_psi_figure(drift_data: dict[str, Any]) -> go.Figure:
         margin=dict(l=65, r=25, t=80, b=45),
     )
     return fig
+
+
+def build_related_flow_figure(
+    transaction: dict[str, Any], seed: int = 42
+) -> go.Figure:
+    """Build a directed account cash-flow graph around a live transaction and its prior 72h related flows."""
+    if not transaction:
+        return _empty_figure(
+            "Dòng tiền liên quan",
+            "Không có dữ liệu giao dịch để hiển thị.",
+        )
+
+    tx_id = transaction.get("tx_id")
+    current_src = f"{transaction['from_bank']}:{transaction['from_account']}"
+    current_dst = f"{transaction['to_bank']}:{transaction['to_account']}"
+    related = list(transaction.get("related") or [])
+
+    graph = nx.DiGraph()
+    graph.add_node(current_src)
+    graph.add_node(current_dst)
+    graph.add_edge(current_src, current_dst)
+
+    related_by_pair: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    in_counts: dict[str, int] = {}
+    out_counts: dict[str, int] = {}
+    for item in related:
+        src = str(item["src"])
+        dst = str(item["dst"])
+        graph.add_node(src)
+        graph.add_node(dst)
+        graph.add_edge(src, dst)
+        related_by_pair.setdefault((src, dst), []).append(item)
+        out_counts[src] = out_counts.get(src, 0) + 1
+        in_counts[dst] = in_counts.get(dst, 0) + 1
+
+    nodes = list(graph.nodes)
+    if len(nodes) == 1:
+        pos = {nodes[0]: (0.0, 0.0)}
+    elif len(nodes) == 2:
+        pos = {current_src: (-1.0, 0.0), current_dst: (1.0, 0.0)}
+    else:
+        pos = nx.spring_layout(graph, seed=seed)
+
+    fig = go.Figure()
+    annotations: list[dict[str, Any]] = []
+
+    # 1. Prior related flows (72h before scoring moment).
+    rel_edge_x: list[float | None] = []
+    rel_edge_y: list[float | None] = []
+    rel_mid_x: list[float] = []
+    rel_mid_y: list[float] = []
+    rel_mid_hover: list[str] = []
+
+    for (src, dst), items in related_by_pair.items():
+        x0, y0 = float(pos[src][0]), float(pos[src][1])
+        x1, y1 = float(pos[dst][0]), float(pos[dst][1])
+        latest = items[0]
+        scores = [_clean_number(it.get("score")) for it in items]
+        valid_scores = [s for s in scores if s is not None]
+        max_score_txt = _fmt_number(max(valid_scores)) if valid_scores else "Lịch sử (chưa chấm)"
+        hover = (
+            f"<b>Dòng tiền liên quan</b><br>"
+            f"Từ: {src}<br>"
+            f"Đến: {dst}<br>"
+            f"Số giao dịch (72 giờ trước): {format_int(len(items))}<br>"
+            f"Gần nhất: mã {latest.get('tx_id')} lúc {latest.get('timestamp')}<br>"
+            f"Điểm cao nhất: {max_score_txt}"
+        )
+        if src == dst:
+            rel_mid_x.append(x0)
+            rel_mid_y.append(y0 + 0.12)
+            rel_mid_hover.append(hover)
+            continue
+
+        rel_edge_x.extend([x0, x1, None])
+        rel_edge_y.extend([y0, y1, None])
+        rel_mid_x.append((x0 + x1) / 2.0)
+        rel_mid_y.append((y0 + y1) / 2.0)
+        rel_mid_hover.append(hover)
+
+        x_tip = x0 + 0.80 * (x1 - x0)
+        y_tip = y0 + 0.80 * (y1 - y0)
+        annotations.append(
+            dict(
+                x=x_tip,
+                y=y_tip,
+                ax=x0,
+                ay=y0,
+                xref="x",
+                yref="y",
+                axref="x",
+                ayref="y",
+                showarrow=True,
+                arrowhead=2,
+                arrowsize=1.4,
+                arrowwidth=1.6,
+                arrowcolor=COLOR_EDGE,
+                opacity=0.85,
+            )
+        )
+
+    if rel_edge_x:
+        fig.add_trace(
+            go.Scatter(
+                x=rel_edge_x,
+                y=rel_edge_y,
+                mode="lines",
+                name="Dòng tiền liên quan (72 giờ trước)",
+                line=dict(color=COLOR_EDGE, width=1.8),
+                hoverinfo="skip",
+            )
+        )
+    if rel_mid_x:
+        fig.add_trace(
+            go.Scatter(
+                x=rel_mid_x,
+                y=rel_mid_y,
+                mode="markers",
+                name="Chi tiết dòng tiền liên quan",
+                marker=dict(size=8, color=COLOR_EDGE, opacity=0.45),
+                hovertext=rel_mid_hover,
+                hoverinfo="text",
+                showlegend=False,
+            )
+        )
+
+    # 2. Currently inspected transaction highlighted distinctly in orange.
+    cx0, cy0 = float(pos[current_src][0]), float(pos[current_src][1])
+    cx1, cy1 = float(pos[current_dst][0]), float(pos[current_dst][1])
+    amount_val = _clean_number(transaction.get("amount_paid"))
+    amount_txt = (
+        f"{amount_val:,.2f} {transaction.get('payment_currency', '')}".strip()
+        if amount_val is not None
+        else "Không rõ"
+    )
+    current_hover = (
+        f"<b>Giao dịch đang xem (mã {tx_id})</b><br>"
+        f"Từ: {current_src}<br>"
+        f"Đến: {current_dst}<br>"
+        f"Số tiền: {amount_txt}<br>"
+        f"Điểm rủi ro: {_fmt_number(_clean_number(transaction.get('score')))}<br>"
+        f"Thời gian: {transaction.get('timestamp', '')}"
+    )
+    if current_src != current_dst:
+        # Offset slightly when a prior related edge already shares the exact same direction.
+        dx, dy = cx1 - cx0, cy1 - cy0
+        length = math.hypot(dx, dy) or 1.0
+        has_overlap = (current_src, current_dst) in related_by_pair
+        offset = 0.06 if has_overlap else 0.0
+        nx_vec, ny_vec = -dy / length * offset, dx / length * offset
+        sx0, sy0 = cx0 + nx_vec, cy0 + ny_vec
+        sx1, sy1 = cx1 + nx_vec, cy1 + ny_vec
+        fig.add_trace(
+            go.Scatter(
+                x=[sx0, sx1],
+                y=[sy0, sy1],
+                mode="lines",
+                name="Giao dịch đang xem",
+                line=dict(color=COLOR_ORANGE, width=3.4),
+                hoverinfo="skip",
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=[(sx0 + sx1) / 2.0],
+                y=[(sy0 + sy1) / 2.0],
+                mode="markers",
+                name="Tâm giao dịch đang xem",
+                marker=dict(
+                    symbol="star",
+                    size=14,
+                    color=COLOR_ORANGE,
+                    line=dict(color="#ffffff", width=1.2),
+                ),
+                hovertext=[current_hover],
+                hoverinfo="text",
+                showlegend=False,
+            )
+        )
+        annotations.append(
+            dict(
+                x=sx0 + 0.82 * (sx1 - sx0),
+                y=sy0 + 0.82 * (sy1 - sy0),
+                ax=sx0,
+                ay=sy0,
+                xref="x",
+                yref="y",
+                axref="x",
+                ayref="y",
+                showarrow=True,
+                arrowhead=2,
+                arrowsize=1.8,
+                arrowwidth=2.8,
+                arrowcolor=COLOR_ORANGE,
+                opacity=1.0,
+            )
+        )
+    else:
+        fig.add_trace(
+            go.Scatter(
+                x=[cx0],
+                y=[cy0],
+                mode="markers",
+                name="Giao dịch đang xem",
+                marker=dict(
+                    symbol="star",
+                    size=22,
+                    color=COLOR_ORANGE,
+                    line=dict(color="#ffffff", width=1.5),
+                ),
+                hovertext=[current_hover + "<br><i>(Tự chuyển trong cùng tài khoản)</i>"],
+                hoverinfo="text",
+            )
+        )
+
+    # 3. Account nodes split into inspected accounts vs neighboring accounts.
+    if current_src == current_dst:
+        node_groups = [
+            (
+                "Tài khoản đang xem (tự chuyển)",
+                "diamond",
+                COLOR_ORANGE,
+                16,
+                [current_src],
+            ),
+            (
+                "Tài khoản liên quan",
+                "circle",
+                COLOR_NEUTRAL,
+                11,
+                [n for n in nodes if n != current_src],
+            ),
+        ]
+    else:
+        node_groups = [
+            ("Bên gửi (đang xem)", "square", COLOR_ORANGE, 15, [current_src]),
+            ("Bên nhận (đang xem)", "diamond", COLOR_BLUE, 15, [current_dst]),
+            (
+                "Tài khoản liên quan",
+                "circle",
+                COLOR_NEUTRAL,
+                11,
+                [n for n in nodes if n not in (current_src, current_dst)],
+            ),
+        ]
+
+    for name, symbol, color, size, group in node_groups:
+        if not group:
+            continue
+        xs = [float(pos[n][0]) for n in group]
+        ys = [float(pos[n][1]) for n in group]
+        hovers = [
+            f"<b>Tài khoản {n}</b><br>"
+            f"Vai trò: {name}<br>"
+            f"Giao dịch chuyển đi (72 giờ trước): {format_int(out_counts.get(n, 0))}<br>"
+            f"Giao dịch nhận vào (72 giờ trước): {format_int(in_counts.get(n, 0))}"
+            for n in group
+        ]
+        show_text = name != "Tài khoản liên quan" or len(nodes) <= 10
+        fig.add_trace(
+            go.Scatter(
+                x=xs,
+                y=ys,
+                mode="markers+text" if show_text else "markers",
+                name=name,
+                text=group if show_text else None,
+                textposition="top center",
+                hovertext=hovers,
+                hoverinfo="text",
+                marker=dict(
+                    symbol=symbol,
+                    color=color,
+                    size=size,
+                    line=dict(color="#ffffff", width=1.4),
+                ),
+            )
+        )
+
+    subtitle = (
+        f"Dòng tiền quanh giao dịch {tx_id} ({format_int(len(related))} giao dịch liên quan trong 72 giờ trước)"
+        if related
+        else f"Dòng tiền giao dịch {tx_id} (chưa có giao dịch liên quan trong 72 giờ trước)"
+    )
+    fig.update_layout(
+        title=dict(text=subtitle, y=0.97, yanchor="top"),
+        annotations=annotations,
+        xaxis=dict(showgrid=False, zeroline=False, showticklabels=False, title=""),
+        yaxis=dict(showgrid=False, zeroline=False, showticklabels=False, title=""),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        height=440,
+        margin=dict(l=20, r=20, t=85, b=20),
+    )
+    return fig

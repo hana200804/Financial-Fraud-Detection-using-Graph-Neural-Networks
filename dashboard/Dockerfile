@@ -12,7 +12,7 @@ RUN --mount=type=bind,source=constraints.txt,target=/app/constraints.txt \
     pip install --no-cache-dir -c constraints.txt streamlit plotly networkx httpx \
     && useradd --create-home --shell /bin/bash appuser
 
-COPY --chown=appuser:appuser dashboard/app.py dashboard/client.py dashboard/charts.py ./
+COPY --chown=appuser:appuser dashboard/app.py dashboard/client.py dashboard/charts.py dashboard/casework.py ./
 
 USER appuser
 

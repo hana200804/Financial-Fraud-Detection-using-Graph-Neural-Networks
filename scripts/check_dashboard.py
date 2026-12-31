@@ -31,6 +31,8 @@ def main() -> None:
 
     for page, heading in (
         ("Hàng đợi điều tra", "Hàng đợi điều tra"),
+        # Without FINGUARD_LIVE_DIR this page explains how to turn it on.
+        ("Điều tra giao dịch mới", "Điều tra giao dịch mới"),
         ("Đánh giá", "Đánh giá mô hình"),
         ("Drift", "Theo dõi dịch chuyển dữ liệu (Drift)"),
     ):

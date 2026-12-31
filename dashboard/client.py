@@ -59,9 +59,10 @@ class FinGuardClient:
         path: str,
         *,
         params: dict[str, Any] | None = None,
+        json: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         try:
-            response = self._client.request(method, path, params=params)
+            response = self._client.request(method, path, params=params, json=json)
         except httpx.RequestError as exc:
             raise ApiUnavailableError(
                 f"Không thể kết nối tới FinGuard API tại {self.base_url}: {exc}"
@@ -124,3 +125,18 @@ class FinGuardClient:
 
     def drift(self) -> dict[str, Any]:
         return self._request("GET", "/drift")
+
+    def live_queue(self, day: int, k: int = 100) -> dict[str, Any]:
+        return self._request("GET", "/v2/queue", params={"day": day, "k": k})
+
+    def live_transaction(self, tx_id: int) -> dict[str, Any]:
+        return self._request("GET", f"/v2/transactions/{tx_id}")
+
+    def record_decision(
+        self, tx_id: int, decision: str, note: str = ""
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/v2/transactions/{tx_id}/decisions",
+            json={"decision": decision, "note": note},
+        )

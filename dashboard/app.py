@@ -13,6 +13,7 @@ _DASHBOARD_DIR = str(Path(__file__).resolve().parent)
 if _DASHBOARD_DIR not in sys.path:
     sys.path.insert(0, _DASHBOARD_DIR)
 
+from casework import DEFAULT_CASEWORK_DAY, render_casework_page
 from charts import (
     DEFAULT_QUEUE_K,
     LABEL_VI,
@@ -489,6 +490,10 @@ def main() -> None:
     # Streamlit drops the state of widgets that are not rendered, so keep shared controls across pages.
     st.session_state["time_step"] = st.session_state.get("time_step", MIN_STEP)
     st.session_state["queue_k"] = st.session_state.get("queue_k", DEFAULT_QUEUE_K)
+    st.session_state["casework_day"] = st.session_state.get(
+        "casework_day", DEFAULT_CASEWORK_DAY
+    )
+    st.session_state["casework_k"] = st.session_state.get("casework_k", DEFAULT_QUEUE_K)
 
     api = _get_client()
     api_url = getattr(
@@ -518,18 +523,31 @@ def main() -> None:
     st.sidebar.caption(f"Mô hình đang chạy: **{model_txt}**")
     page = st.sidebar.radio(
         "Trang",
-        options=["Phát lại", "Hàng đợi điều tra", "Đánh giá", "Drift"],
+        options=[
+            "Phát lại",
+            "Hàng đợi điều tra",
+            "Điều tra giao dịch mới",
+            "Đánh giá",
+            "Drift",
+        ],
         key="page",
     )
-    st.sidebar.caption(
-        "Chế độ phát lại dữ liệu lịch sử Elliptic Bitcoin (time step 35–49)."
-    )
+    if page == "Điều tra giao dịch mới":
+        st.sidebar.caption(
+            "Điều tra giao dịch mới qua API /v2 (không hiển thị nhãn thật)."
+        )
+    else:
+        st.sidebar.caption(
+            "Chế độ phát lại dữ liệu lịch sử Elliptic Bitcoin (time step 35–49)."
+        )
 
     try:
         if page == "Phát lại":
             _render_replay_page(api)
         elif page == "Hàng đợi điều tra":
             _render_queue_page(api)
+        elif page == "Điều tra giao dịch mới":
+            render_casework_page(api)
         elif page == "Đánh giá":
             _render_evaluation_page(api)
         else:

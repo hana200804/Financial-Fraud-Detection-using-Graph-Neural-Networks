@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import Lock
 from typing import Annotated, Literal
@@ -19,16 +19,28 @@ from finguard.replay.history import history_features
 
 DAY_ORIGIN = datetime(2022, 9, 1)
 MINUTES_PER_DAY = 1440
+RELATED_WINDOW_MINUTES = 72 * 60
+RELATED_LIMIT = 30
+MAX_REASONS = 5
 Currency = Literal[tuple(CURRENCIES)]
 PaymentFormat = Literal[tuple(PAYMENT_FORMATS)]
+DecisionValue = Literal["suspicious", "cleared", "needs_more"]
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
     tx_id INTEGER PRIMARY KEY, minute INTEGER NOT NULL, src TEXT NOT NULL, dst TEXT NOT NULL,
-    amount_z REAL NOT NULL, score REAL, body TEXT
+    amount_z REAL NOT NULL, score REAL, body TEXT, features BLOB
 );
 CREATE INDEX IF NOT EXISTS events_src ON events (src, minute);
 CREATE INDEX IF NOT EXISTS events_dst ON events (dst, minute);
 CREATE INDEX IF NOT EXISTS events_queue ON events (minute) WHERE score IS NOT NULL;
+CREATE TABLE IF NOT EXISTS decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tx_id INTEGER NOT NULL,
+    decision TEXT NOT NULL,
+    note TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS decisions_tx ON decisions (tx_id, id);
 """
 
 
@@ -55,6 +67,7 @@ class ScoredTransaction(BaseModel):
 class QueueItem(NewTransaction):
     rank: int
     score: float
+    decision: DecisionValue | None = None
 
 
 class Queue(BaseModel):
@@ -64,8 +77,44 @@ class Queue(BaseModel):
     items: list[QueueItem]
 
 
+class Reason(BaseModel):
+    feature: str
+    value: float
+    contribution: float
+
+
+class RelatedTransaction(BaseModel):
+    tx_id: int
+    timestamp: NaiveDatetime
+    src: str
+    dst: str
+    score: float | None = None
+
+
+class DecisionCreate(BaseModel):
+    decision: DecisionValue
+    note: Annotated[str, Field(max_length=500)] = ""
+
+
+class DecisionRecord(BaseModel):
+    id: int
+    tx_id: int
+    decision: DecisionValue
+    note: str
+    created_at: str
+
+
+class TransactionDetail(NewTransaction):
+    day: int
+    score: float
+    rank: int
+    reasons: list[Reason]
+    related: list[RelatedTransaction]
+    decisions: list[DecisionRecord]
+
+
 class LiveStore:
-    """All state is the events table, so a restart continues where the last commit stopped."""
+    """All state lives in SQLite, so a restart continues where the last commit stopped."""
 
     def __init__(self, directory: Path):
         self.metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
@@ -74,6 +123,10 @@ class LiveStore:
         self.lock = Lock()
         self.db = sqlite3.connect(directory / "events.sqlite", check_same_thread=False)
         self.db.executescript(SCHEMA)
+        existing_cols = {row[1] for row in self.db.execute("PRAGMA table_info(events)").fetchall()}
+        if "features" not in existing_cols:
+            with self.db:
+                self.db.execute("ALTER TABLE events ADD COLUMN features BLOB")
 
     def add_history(self, events: pd.DataFrame) -> None:
         """Load past transactions that give context but are not part of any queue."""
@@ -104,6 +157,25 @@ class LiveStore:
         )
         return pd.concat([own, history.iloc[[-1]].reset_index(drop=True)], axis=1)
 
+    def _reasons(self, frame: pd.DataFrame) -> list[dict]:
+        model = self.artifact["model"]
+        get_booster = getattr(model, "get_booster", None)
+        if not callable(get_booster):
+            return []
+        import xgboost
+
+        # The last column is the constant bias term, not a feature.
+        contribs = get_booster().predict(xgboost.DMatrix(frame), pred_contribs=True)[0, :-1]
+        columns = self.artifact["columns"]
+        values = frame.iloc[0].to_numpy(dtype=np.float64)
+        positive = [
+            {"feature": name, "value": float(val), "contribution": float(contrib)}
+            for name, val, contrib in zip(columns, values, contribs, strict=True)
+            if contrib > 0
+        ]
+        positive.sort(key=lambda item: (-item["contribution"], item["feature"]))
+        return positive[:MAX_REASONS]
+
     def receive(self, tx: NewTransaction) -> tuple[bool, dict]:
         """Score and store one transaction. Returns whether it is new, and its result."""
         tx = tx.model_copy(update={"timestamp": tx.timestamp.replace(second=0, microsecond=0)})
@@ -118,12 +190,102 @@ class LiveStore:
                     raise ValueError(f"tx_id {tx.tx_id} was already received with other details")
                 return False, {**result, "score": known[1]}
             features = self._features(tx, minute, src, dst)
-            score = float(self.artifact["model"].predict_proba(features[self.artifact["columns"]])[0, 1])
+            ordered = features[self.artifact["columns"]]
+            score = float(self.artifact["model"].predict_proba(ordered)[0, 1])
+            feature_blob = np.ascontiguousarray(ordered.iloc[0].to_numpy(dtype=np.float32)).tobytes()
             self.db.execute(
-                "INSERT INTO events VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (tx.tx_id, minute, src, dst, float(features["amount_z"].iloc[0]), score, body),
+                "INSERT INTO events (tx_id, minute, src, dst, amount_z, score, body, features)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (tx.tx_id, minute, src, dst, float(features["amount_z"].iloc[0]), score, body, feature_blob),
             )
         return True, {**result, "score": score}
+
+    def transaction(self, tx_id: int) -> dict:
+        """Return a scored transaction with its day rank, reasons, related prior flow, and decisions."""
+        with self.lock:
+            row = self.db.execute(
+                "SELECT minute, src, dst, score, body, features FROM events WHERE tx_id = ? AND score IS NOT NULL",
+                (tx_id,),
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Unknown scored tx_id: {tx_id}")
+            minute, src, dst, score, body, feature_blob = row
+            day = minute // MINUTES_PER_DAY + 1
+            day_start = (day - 1) * MINUTES_PER_DAY
+            rank = self.db.execute(
+                "SELECT COUNT(*) + 1 FROM events"
+                " WHERE score IS NOT NULL AND minute >= ? AND minute < ?"
+                " AND (score > ? OR (score = ? AND tx_id < ?))",
+                (day_start, day_start + MINUTES_PER_DAY, score, score, tx_id),
+            ).fetchone()[0]
+            related_rows = self.db.execute(
+                "SELECT tx_id, minute, src, dst, score FROM events"
+                " WHERE src IN (?1, ?2) AND minute >= ?3 AND minute < ?4"
+                " UNION ALL "
+                "SELECT tx_id, minute, src, dst, score FROM events"
+                " WHERE dst IN (?1, ?2) AND src NOT IN (?1, ?2) AND minute >= ?3 AND minute < ?4"
+                " ORDER BY minute DESC, tx_id DESC LIMIT ?5",
+                (src, dst, minute - RELATED_WINDOW_MINUTES, minute, RELATED_LIMIT),
+            ).fetchall()
+            decision_rows = self.db.execute(
+                "SELECT id, tx_id, decision, note, created_at FROM decisions WHERE tx_id = ? ORDER BY id DESC",
+                (tx_id,),
+            ).fetchall()
+            tx_payload = json.loads(body)
+            columns = list(self.artifact["columns"])
+            if feature_blob is not None:
+                values = np.frombuffer(feature_blob, dtype=np.float32)
+                frame = pd.DataFrame([values], columns=columns)
+            else:
+                frame = self._features(NewTransaction.model_validate(tx_payload), minute, src, dst)[columns]
+
+        reasons = self._reasons(frame)
+        related = [
+            {
+                "tx_id": r_tx_id,
+                "timestamp": DAY_ORIGIN + timedelta(minutes=r_min),
+                "src": r_src,
+                "dst": r_dst,
+                "score": r_score,
+            }
+            for r_tx_id, r_min, r_src, r_dst, r_score in related_rows
+        ]
+        decisions = [
+            {"id": d_id, "tx_id": d_tx_id, "decision": d_val, "note": d_note, "created_at": d_created}
+            for d_id, d_tx_id, d_val, d_note, d_created in decision_rows
+        ]
+        return {
+            **tx_payload,
+            "day": day,
+            "score": score,
+            "rank": int(rank),
+            "reasons": reasons,
+            "related": related,
+            "decisions": decisions,
+        }
+
+    def add_decision(self, tx_id: int, decision: DecisionValue, note: str = "") -> dict:
+        """Append a new investigator decision without modifying or removing prior records."""
+        created_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        with self.lock, self.db:
+            exists = self.db.execute(
+                "SELECT 1 FROM events WHERE tx_id = ? AND score IS NOT NULL",
+                (tx_id,),
+            ).fetchone()
+            if exists is None:
+                raise KeyError(f"Unknown scored tx_id: {tx_id}")
+            cursor = self.db.execute(
+                "INSERT INTO decisions (tx_id, decision, note, created_at) VALUES (?, ?, ?, ?)",
+                (tx_id, decision, note, created_at),
+            )
+            decision_id = int(cursor.lastrowid)
+        return {
+            "id": decision_id,
+            "tx_id": tx_id,
+            "decision": decision,
+            "note": note,
+            "created_at": created_at,
+        }
 
     def queue(self, day: int, k: int) -> dict:
         start = (day - 1) * MINUTES_PER_DAY
@@ -132,11 +294,16 @@ class LiveStore:
         with self.lock:
             received = self.db.execute(f"SELECT COUNT(*) {scored}", span).fetchone()[0]
             rows = self.db.execute(
-                f"SELECT body, score {scored} ORDER BY score DESC, tx_id LIMIT ?", (*span, k)
+                "SELECT e.body, e.score, ("
+                "  SELECT d.decision FROM decisions d WHERE d.tx_id = e.tx_id ORDER BY d.id DESC LIMIT 1"
+                ") AS decision "
+                "FROM events e WHERE e.score IS NOT NULL AND e.minute >= ? AND e.minute < ? "
+                "ORDER BY e.score DESC, e.tx_id LIMIT ?",
+                (*span, k),
             ).fetchall()
         items = [
-            {**json.loads(body), "score": score, "rank": rank}
-            for rank, (body, score) in enumerate(rows, start=1)
+            {**json.loads(body), "score": score, "rank": rank, "decision": decision}
+            for rank, (body, score, decision) in enumerate(rows, start=1)
         ]
         return {"day": day, "k": k, "received": received, "items": items}
 
@@ -157,6 +324,29 @@ def live_router(store: LiveStore) -> APIRouter:
         if not created:
             response.status_code = 200
         return result
+
+    @router.get(
+        "/transactions/{tx_id}",
+        response_model=TransactionDetail,
+        responses={404: {"description": "Transaction not found or not scored"}},
+    )
+    def transaction(tx_id: int):
+        try:
+            return store.transaction(tx_id)
+        except KeyError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
+
+    @router.post(
+        "/transactions/{tx_id}/decisions",
+        response_model=DecisionRecord,
+        status_code=201,
+        responses={404: {"description": "Transaction not found or not scored"}},
+    )
+    def decide(tx_id: int, body: DecisionCreate):
+        try:
+            return store.add_decision(tx_id, body.decision, body.note)
+        except KeyError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
 
     @router.get("/queue", response_model=Queue)
     def queue(day: Annotated[int, Query(ge=1)], k: Annotated[int, Query(ge=1, le=500)] = 100):

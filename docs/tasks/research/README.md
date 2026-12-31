@@ -94,7 +94,7 @@ Mỗi phần một nhánh, một pull request. Phần sau bắt đầu khi phầ
 | 3 | Điểm mù và mô hình phụ (R3) | `research-blindspot` | Gemini | [gemini-blindspot.md](gemini-blindspot.md) | R1 |
 | 3 | GNN cho đa đồ thị (R4) | `research-gnn` | Codex | [codex-gnn.md](codex-gnn.md) | bộ phát lại |
 | 4 | Nhãn trễ và cập nhật mô hình (R5) | `research-delay` | Claude | (file này) | R1 |
-| 4 | Màn hình điều tra và phản hồi | `research-casework` | Gemini | giao sau | API, R2 |
+| 4 | Màn hình điều tra và phản hồi | `research-casework` | Gemini | [gemini-casework.md](gemini-casework.md) | API, R2 |
 | 5 | Mở LI-Small một lần (R6) | `research-final` | Claude | giao sau | R1–R5 |
 | 5 | Tổng quan tài liệu và báo cáo | `research-report` | Codex, Gemini | giao sau | R6 |
 
