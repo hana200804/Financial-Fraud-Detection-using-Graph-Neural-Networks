@@ -145,6 +145,9 @@ def test_history_gives_context_but_never_enters_the_queue(directory, stream):
 
 
 @pytest.mark.parametrize("change", [
+    {"tx_id": 2**63},
+    {"tx_id": -1},
+    {"timestamp": "2022-08-31T23:59:00"},
     {"amount_paid": -1}, {"payment_currency": "Dong"}, {"payment_format": "Gold"},
     {"from_account": ""}, {"timestamp": "2022-09-01T09:00:00Z"}, {"tx_id": "1"},
 ])
@@ -407,3 +410,13 @@ def test_history_only_and_missing_transactions_return_404_and_bad_decisions_422(
     ]:
         res = client.post("/v2/transactions/9002/decisions", json=bad_payload)
         assert res.status_code == 422
+
+
+def test_numbers_beyond_sqlite_are_rejected_in_urls(directory):
+    client = _client(directory)
+    assert client.get(f"/v2/transactions/{2**63}").status_code == 422
+    assert client.post(f"/v2/transactions/{2**63}/decisions", json={"decision": "cleared"}).status_code == 422
+    assert client.get("/v2/queue", params={"day": 10**18}).status_code == 422
+    largest_day = (2**63 - 1) // 1440
+    assert client.get("/v2/queue", params={"day": largest_day}).json()["items"] == []
+    assert client.get("/openapi.json").status_code == 200

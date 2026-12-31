@@ -1,6 +1,6 @@
 # FinGuard · Xếp hàng điều tra theo thời gian
 
-Với 100 lượt mở mỗi ngày, dùng lịch sử giúp tìm ít nhất gấp đôi số vụ trên cả hai bộ mô phỏng. Các GNN đã thử và mô hình phụ dành cho giao dịch ngoài các vụ được mô tả đều chưa đạt tiêu chí cải thiện. Trên tập giữ kín, ba giả thuyết không đạt và hiệu số vụ khi cập nhật bằng đủ nhãn đảo chiều.
+Với 100 lượt mở mỗi ngày, dùng lịch sử giúp tìm ít nhất gấp đôi số vụ trên cả hai bộ mô phỏng. Các GNN đã thử và mô hình phụ dành cho giao dịch ngoài các vụ được mô tả đều chưa đạt tiêu chí cải thiện. Trên tập giữ kín, ba giả thuyết không đạt và hiệu số vụ khi cập nhật bằng đủ nhãn đảo chiều. Khi chỉ đếm vụ mới được mở ngay trong ngày đầu, lịch sử vẫn giúp nhưng mức tăng trên HI-Small giảm còn 48%.
 
 ## 1. Bài toán và câu hỏi
 
@@ -209,11 +209,29 @@ Hai hàng R2 trong hình dùng hai cách xếp đã chọn ở từng giai đo�
 
 Một phỏng đoán sau khi xem kết quả là cùng 100 lượt mở mỗi ngày, ngân sách tương đối lớn hơn trên LI-Small vì có 84 vụ so với 276 trên HI-Small. Trên HI-Small, `full` cũng vượt `frozen` về số vụ khi K = 500. Trên LI-Small ở K = 20, `full` tìm ít hơn 2,6 vụ, KTC từ −7,2 đến +1,8. Cần kiểm tra trực tiếp vai trò của ngân sách tương đối. [Độ nhạy trên HI-Small](../reports/research_r5_comparisons.csv) · [Độ nhạy trên LI-Small](../reports/research_final_r5_comparisons.csv)
 
+### Kiểm tra thêm: chỉ đếm vụ mới
+
+Chỉ số chính đếm cả những vụ đã bắt đầu trước kỳ chấm. Trên HI-Small, 92 trong 276 vụ (33%) đã có giao dịch từ ngày 1–5, và nhãn của những ngày đó đã được dùng để huấn luyện. Trên LI-Small là 32 trong 84 vụ (38%). Mở được một vụ như vậy chưa chắc là phát hiện mới.
+
+Phép đếm lại dưới đây dùng đúng các điểm đã lưu, làm sau khi có mọi kết quả ở trên, nên chỉ là thăm dò. "Bắt đầu trong kỳ chấm" chỉ giữ các vụ có giao dịch đầu tiên từ ngày 6. "Mở ngay ngày đầu" còn đòi vụ đó được mở đúng trong ngày nó bắt đầu, khi chưa có nhãn nào của vụ được biết.
+
+| Phép so ở K = 100 | HI-Small, bắt đầu trong kỳ (184 vụ) | HI-Small, mở ngay ngày đầu | LI-Small, bắt đầu trong kỳ (52 vụ) | LI-Small, mở ngay ngày đầu |
+| --- | --- | --- | --- | --- |
+| `minute` / `tx` | 91,4 / 52,0 [+25,8 đến +53,6] | 51,2 / 34,6 [+4,2 đến +28,8] | 37,0 / 17,2 [+13,2 đến +26,2] | 23,0 / 6,0 [+11,4 đến +23,0] |
+| `minute` / `day_end` | 91,4 / 97,4 [−15,8 đến +3,6] | 51,2 / 51,6 [−8,8 đến +8,8] | 37,0 / 39,2 [−6,8 đến +2,8] | 23,0 / 28,2 [−10,2 đến −0,6] |
+| `gnn` / `minute` | 79,0 / 91,4 [−23,6 đến −2,2] | 42,8 / 51,2 [−17,6 đến +1,4] | 31,8 / 37,0 [−11,8 đến +1,6] | 15,8 / 23,0 [−13,2 đến −1,2] |
+| `full` / `frozen` | 93,2 / 104,6 [−19,6 đến −3,6] | 52,8 / 62,6 [−16,6 đến −3,2] | 36,2 / 30,4 [+2,4 đến +9,8] | 22,4 / 17,4 [+1,8 đến +8,8] |
+| `minute_noformat` / `minute` | 90,6 / 91,4 [−6,6 đến +5,2] | 50,6 / 51,2 [−5,4 đến +4,2] | 24,8 / 37,0 [−18,2 đến −7,2] | 12,6 / 23,0 [−14,6 đến −6,4] |
+
+Trong ngoặc là KTC 95% của hiệu số vụ. Hướng của các kết luận chính không đổi, nhưng có hai chỗ cần đọc lại cho đúng mức. Lịch sử vẫn đạt tiêu chí "tốt hơn" ở cả bốn cột, còn mức tăng trên HI-Small khi đòi mở ngay ngày đầu là 48%, không phải gấp đôi. Trên LI-Small, chấm từng phút mở được ít vụ mới ngay trong ngày đầu hơn chấm cuối ngày, và lần này KTC không chứa 0. [Bảng đầy đủ](../reports/research_new_attempts.csv)
+
 ## 5. Hạn chế
 
 - HI-Small là dữ liệu mô phỏng và đã được xem ở v1. Phân tích dùng mười ngày dữ liệu. Trong khoảng này không quan sát thấy cú sụp như trên Elliptic.
 - LI-Small do cùng bộ sinh dữ liệu với HI-Small tạo ra. Đây chưa phải kiểm chứng trên dữ liệu ngân hàng thật. LI-Small chỉ có 84 vụ trong kỳ chấm nên KTC của nhiều phép so còn rộng so với mức chênh lệch quan sát.
 - Bootstrap ghép cặp giữ nguyên các ngày chấm. KTC chỉ phản ánh việc lấy mẫu lại vụ hoặc giao dịch `NONE` trong kỳ đã quan sát. Biến động giữa các ngày cần đọc từ bảng theo ngày.
+- Mọi hàng đợi, kể cả của `minute`, đều được lập vào cuối ngày. Phép so chỉ đo phần thông tin mất đi khi chấm sớm, chưa đo lợi ích của việc cảnh báo sớm.
+- Khoảng một phần ba số vụ đã bắt đầu trước kỳ chấm. Mục "chỉ đếm vụ mới" cho thấy kết quả thay đổi thế nào khi bỏ các vụ này.
 - Một vụ được tính khi mở được ít nhất một giao dịch của vụ. Chỉ số này chưa đo khả năng điều tra viên dựng lại cả vụ.
 - Có nhiều phép so và KTC chưa hiệu chỉnh cho việc so nhiều lần. Kết quả HI-Small của `cap` mức 1 là quan sát sau khi xem số liệu.
 - Phần hàng đợi Elliptic chỉ dùng E05. E02 được loại vì AP theo từng bước khi huấn luyện lại trên máy khác lệch so với kết quả v1. [Ghi chú về hàng đợi Elliptic](tasks/research/gemini-queue.md)

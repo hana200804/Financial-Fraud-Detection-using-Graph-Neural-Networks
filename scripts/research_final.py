@@ -62,7 +62,10 @@ def main(argv=None, root: Path = ROOT) -> None:
     if opened.exists() and opened.read_text(encoding="utf-8") != lock:
         raise SystemExit("The sealed dataset was opened under another configuration")
     if not opened.exists() and list((root / "reports").glob("research_final_*.csv")):
-        raise SystemExit("The sealed dataset was already scored. It is opened only once.")
+        raise SystemExit(
+            "The sealed dataset was already scored. It is opened only once. "
+            "To check the published numbers, delete reports/research_final_*.csv in your own copy first."
+        )
     print(f"{CONFIG} locked in {lock}", flush=True)
     final = yaml.safe_load((root / CONFIG).read_text(encoding="utf-8"))
     workspace = build_workspace(root, final)

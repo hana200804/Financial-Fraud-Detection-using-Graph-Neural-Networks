@@ -72,6 +72,8 @@ Mọi thử nghiệm được làm trên bộ HI-Small trước. Sau đó, các 
 
 ![Chênh lệch số vụ của từng phép so trên hai bộ dữ liệu, kèm khoảng tin cậy.](docs/figures/research_final.png)
 
+Khoảng một phần ba số vụ đã bắt đầu từ trước 5 ngày này. Khi chỉ đếm vụ mới và phải mở ngay trong ngày đầu, lịch sử tài khoản vẫn giúp rõ trên cả hai bộ: 51 so với 35 vụ, và 23 so với 6 vụ.
+
 Cách làm, các thử nghiệm không thành công và nguồn của từng con số nằm trong [báo cáo nghiên cứu](docs/research.md).
 
 ## Dashboard và API
@@ -92,6 +94,7 @@ Cách dễ nhất là Google Colab với GPU T4: mở notebook rồi chọn **Ru
 |---|---|---|
 | Elliptic | [![Mở trên Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/blob/main/colab/reproduce.ipynb) | Khoảng 1 giờ |
 | IBM AML | [![Mở trên Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/blob/main/colab/ibm.ipynb) | Ước tính 2,5 giờ |
+| Nghiên cứu trên HI-Small | [![Mở trên Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hana200804/Financial-Fraud-Detection-using-Graph-Neural-Networks/blob/main/colab/research.ipynb) | Ước tính 3,5 giờ |
 
 Elliptic đã được chạy lại từ đầu trên máy mới: mô hình được chọn cho kết quả trùng khớp. [Chi tiết](docs/tasks/reproduce/README.md)
 
