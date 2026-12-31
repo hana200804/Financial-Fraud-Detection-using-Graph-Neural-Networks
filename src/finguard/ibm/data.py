@@ -1,4 +1,4 @@
-"""Download, parse, and validate the IBM AML (HI-Small) dataset."""
+"""Download, parse, and validate one IBM AML dataset, HI-Small unless told otherwise."""
 
 from __future__ import annotations
 
@@ -20,8 +20,6 @@ _BASE_URL = (
     "https://www.kaggle.com/api/v1/datasets/download/"
     "ealtman2019/ibm-transactions-for-anti-money-laundering-aml"
 )
-_TRANSACTIONS_FILE = "HI-Small_Trans.csv"
-_PATTERNS_FILE = "HI-Small_Patterns.txt"
 _DAY_ORIGIN = pd.Timestamp("2022-09-01")
 _TIMESTAMP_FORMAT = "%Y/%m/%d %H:%M"
 
@@ -69,11 +67,11 @@ _END_RE = re.compile(r"^END LAUNDERING ATTEMPT(?:\s*[-:].*)?$")
 _PATTERN_NAME_RE = re.compile(r"^[A-Z0-9][A-Z0-9 _-]*$")
 
 
-def download(raw_dir: Path) -> None:
-    """Download HI-Small CSV and pattern files into raw_dir atomically."""
+def download(raw_dir: Path, dataset: str = "HI-Small") -> None:
+    """Download the CSV and pattern files of one dataset into raw_dir atomically."""
     raw_dir = Path(raw_dir)
     raw_dir.mkdir(parents=True, exist_ok=True)
-    for name in (_TRANSACTIONS_FILE, _PATTERNS_FILE):
+    for name in (f"{dataset}_Trans.csv", f"{dataset}_Patterns.txt"):
         destination = raw_dir / name
         if destination.is_file():
             continue
@@ -139,9 +137,9 @@ def _factorize_accounts(
     return account_ids[:n], account_ids[n:], len(uniques)
 
 
-def load_patterns(raw_dir: Path) -> pd.DataFrame:
-    """Parse HI-Small_Patterns.txt into one row per transaction with its pattern and attempt number."""
-    path = Path(raw_dir) / _PATTERNS_FILE
+def load_patterns(raw_dir: Path, dataset: str = "HI-Small") -> pd.DataFrame:
+    """Parse the pattern file into one row per transaction with its pattern and attempt number."""
+    path = Path(raw_dir) / f"{dataset}_Patterns.txt"
     rows: list[list[str]] = []
     current_pattern: str | None = None
     attempt = 0
@@ -156,12 +154,12 @@ def load_patterns(raw_dir: Path) -> pd.DataFrame:
             if begin_match:
                 if current_pattern is not None:
                     raise ValueError(
-                        f"{_PATTERNS_FILE}:{line_no}: nested BEGIN inside {current_pattern}"
+                        f"{path.name}:{line_no}: nested BEGIN inside {current_pattern}"
                     )
                 pattern_name = begin_match.group(1).strip().upper()
                 if not _PATTERN_NAME_RE.match(pattern_name):
                     raise ValueError(
-                        f"{_PATTERNS_FILE}:{line_no}: invalid pattern name {pattern_name!r}"
+                        f"{path.name}:{line_no}: invalid pattern name {pattern_name!r}"
                     )
                 current_pattern = pattern_name
                 attempt += 1
@@ -169,24 +167,24 @@ def load_patterns(raw_dir: Path) -> pd.DataFrame:
 
             if _END_RE.match(line):
                 if current_pattern is None:
-                    raise ValueError(f"{_PATTERNS_FILE}:{line_no}: unexpected END outside block")
+                    raise ValueError(f"{path.name}:{line_no}: unexpected END outside block")
                 current_pattern = None
                 continue
 
             if current_pattern is None:
                 raise ValueError(
-                    f"{_PATTERNS_FILE}:{line_no}: unrecognized line outside pattern block: {line!r}"
+                    f"{path.name}:{line_no}: unrecognized line outside pattern block: {line!r}"
                 )
 
             fields = next(csv.reader([line]))
             if len(fields) != 11:
                 raise ValueError(
-                    f"{_PATTERNS_FILE}:{line_no}: expected 11 fields, found {len(fields)}: {line!r}"
+                    f"{path.name}:{line_no}: expected 11 fields, found {len(fields)}: {line!r}"
                 )
             rows.append([*(field.strip() for field in fields), current_pattern, attempt])
 
     if current_pattern is not None:
-        raise ValueError(f"{_PATTERNS_FILE}: unclosed pattern block {current_pattern!r}")
+        raise ValueError(f"{path.name}: unclosed pattern block {current_pattern!r}")
 
     df = pd.DataFrame(rows, columns=[*_FIELD_COLUMNS, "pattern", "attempt"])
     try:
@@ -197,7 +195,7 @@ def load_patterns(raw_dir: Path) -> pd.DataFrame:
         df["amount_paid"] = df["amount_paid"].astype("float64")
         df["label"] = df["label"].astype("int64")
     except (TypeError, ValueError) as exc:
-        raise ValueError(f"{_PATTERNS_FILE}: invalid field value in transaction row") from exc
+        raise ValueError(f"{path.name}: invalid field value in transaction row") from exc
 
     for col in (
         "from_account",
@@ -258,16 +256,16 @@ def attach_patterns(tx: pd.DataFrame, patterns: pd.DataFrame, max_day: int) -> p
     return pd.Series(result, index=tx.index, dtype=str, name="pattern")
 
 
-def load_transactions(raw_dir: Path, split: dict) -> pd.DataFrame:
-    """Load HI-Small transactions, attach patterns, filter days, and sort by (timestamp, tx_id)."""
-    raw_dir = Path(raw_dir)
+def load_transactions(raw_dir: Path, split: dict, dataset: str = "HI-Small") -> pd.DataFrame:
+    """Load the transactions, attach patterns, filter days, and sort by (timestamp, tx_id)."""
+    path = Path(raw_dir) / f"{dataset}_Trans.csv"
     if not split:
         raise ValueError("split ranges must not be empty")
     max_day = max(int(end) for _, end in split.values())
 
     # Parse bank codes as int64 so leading-zero variants (012 vs 0012) match the pattern file.
     raw = pd.read_csv(
-        raw_dir / _TRANSACTIONS_FILE,
+        path,
         dtype={
             "Timestamp": str,
             "From Bank": "int64",
@@ -287,12 +285,12 @@ def load_transactions(raw_dir: Path, split: dict) -> pd.DataFrame:
 
     if raw.columns.tolist() != _RAW_COLUMNS:
         raise ValueError(
-            f"{_TRANSACTIONS_FILE} columns mismatch: expected {_RAW_COLUMNS}, "
+            f"{path.name} columns mismatch: expected {_RAW_COLUMNS}, "
             f"found {raw.columns.tolist()}"
         )
     if raw.isna().any().any():
         missing = raw.columns[raw.isna().any()].tolist()
-        raise ValueError(f"{_TRANSACTIONS_FILE} contains missing values in {missing}")
+        raise ValueError(f"{path.name} contains missing values in {missing}")
 
     raw_transactions = len(raw)
     _, _, raw_accounts = _factorize_accounts(
@@ -354,7 +352,7 @@ def load_transactions(raw_dir: Path, split: dict) -> pd.DataFrame:
     tx["src"] = src
     tx["dst"] = dst
 
-    patterns = load_patterns(raw_dir)
+    patterns = load_patterns(raw_dir, dataset)
     tx["pattern"] = attach_patterns(tx, patterns, max_day=max_day)
     # Same matching, but with the number of the BEGIN block. Only for scoring, never a model input.
     attempts = patterns.assign(pattern=patterns["attempt"].astype(str))
