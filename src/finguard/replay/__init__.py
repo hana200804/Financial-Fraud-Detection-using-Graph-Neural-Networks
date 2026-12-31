@@ -1,1 +1,1 @@
-﻿"""Minute-level transaction replay."""
+"""Minute-level transaction replay."""
