@@ -166,7 +166,7 @@ def plot_policies(policies: pd.DataFrame, k: int, output: Path) -> None:
 
 
 def plot_blindspot(shares: pd.DataFrame, k: int, output: Path) -> None:
-    means = shares.loc[shares["k"].eq(k) & shares["period"].eq("confirm")].groupby("share")[["attempts", "none"]].mean().sort_index()
+    means = shares.loc[shares["k"].eq(k) & shares["period"].eq("confirm")].groupby("share")[["attempts", "attempts_total", "none", "none_total"]].mean().sort_index()
     xs, xlabels = list(range(len(means))), [f"{s * 100:.0f}%" for s in means.index]
     fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(9.4, 4.4), layout="constrained")
     for ax, col, color, marker, heading, ylabel in ((ax_l, "attempts", BLUE, "o", "Số vụ rửa tiền tìm được", "Số vụ trung bình"),
@@ -177,7 +177,7 @@ def plot_blindspot(shares: pd.DataFrame, k: int, output: Path) -> None:
         for x, v in zip(xs, vals):
             ax.annotate(f"{v:.1f}", (x, v), xytext=(0, 8), textcoords="offset points", ha="center", fontsize=9, color=INK, bbox={**WHITE_BOX, "alpha": 0.85}, zorder=4)
         ax.set(xticks=xs, xticklabels=xlabels, xlabel="Tỷ lệ lượt mở dành cho mô hình phụ", ylabel=ylabel, ylim=(0, max(float(vals.max()), 1.0) * 1.18))
-        ax.set_title(heading, loc="left", pad=10, fontsize=11)
+        ax.set_title(f"{heading} (trong {means[f'{col}_total'].iloc[0]:.0f})", loc="left", pad=10, fontsize=11)
     fig.suptitle("Số vụ và số giao dịch NONE theo tỷ lệ ngân sách mô hình phụ (R3)", x=0.02, ha="left", fontweight="bold")
     save(fig, output, "research_r3_shares.csv")
 
