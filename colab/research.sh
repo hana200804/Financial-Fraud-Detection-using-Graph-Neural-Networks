@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p logs reports
-stage="${1:?usage: colab/research.sh r1|r2|format}"
+stage="${1:?usage: colab/research.sh r1|r2|r5|format}"
 export PYTHONUNBUFFERED=1
 
 git diff --quiet HEAD -- configs/research.yaml || {
@@ -38,6 +38,14 @@ r1)
 r2)
     train minute
     python scripts/research_policies.py | tee logs/research_r2_evaluate.txt
+    ;;
+r5)
+    train minute delay_1 delay_3
+    for mode in frozen full reviewed reviewed_random; do
+        [ -f "data/predictions/research/$mode.parquet" ] ||
+            python scripts/research_feedback.py --modes "$mode" | tee "logs/research_r5_train_$mode.txt"
+    done
+    python scripts/research_evaluate.py r5 | tee logs/research_r5_evaluate.txt
     ;;
 format)
     train minute minute_noformat
