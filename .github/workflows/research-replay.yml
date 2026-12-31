@@ -1,0 +1,30 @@
+name: research-replay
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - src/finguard/replay/**
+      - scripts/replay_prepare.py
+      - src/finguard/ibm/data.py
+      - src/finguard/ibm/features.py
+      - .github/workflows/research-replay.yml
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
+      - run: pip install "torch==2.14.1" --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -c constraints.txt -e ".[dev]"
+      - run: python scripts/replay_prepare.py
