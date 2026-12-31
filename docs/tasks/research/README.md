@@ -60,6 +60,10 @@ Kết quả âm được báo như kết quả dương. Siêu tham số XGBoost 
 
 So `minute − day_end` (cái giá của việc chấm sớm) và `minute − tx` (giá trị của lịch sử).
 
+**Thí nghiệm R2.** Giữ nguyên điểm của `minute`, chỉ đổi cách chọn 100 giao dịch. Sáu cách và các mức trần nằm trong `configs/research.yaml`, mục `policies`. Vì thử nhiều cách, cấu hình được chọn trên ngày 6–8 rồi mới so với đối chứng trên ngày 9–10. Kết luận chỉ dựa trên ngày 9–10.
+
+**File điểm.** Mỗi lượt chạy là `data/predictions/research/<tên>.parquet`: `tx_id`, `time_step`, rồi mỗi seed một cột `seed_<số>`, chỉ gồm các ngày chấm, cùng thứ tự với `transactions.parquet`. Mọi phần sau đọc và ghi theo dạng này.
+
 ## Các phần và nhánh
 
 Mỗi phần một nhánh, một pull request. Phần sau bắt đầu khi phần nó cần đã merge.
@@ -69,8 +73,8 @@ Mỗi phần một nhánh, một pull request. Phần sau bắt đầu khi phầ
 | 1 | Giao thức, mã vụ, thí nghiệm R1 | `research-views` | Claude | (file này) | |
 | 1 | Bộ phát lại từng phút | `research-replay` | Codex | [codex-replay.md](codex-replay.md) | |
 | 1 | Đo hàng đợi, áp dụng cho Elliptic | `research-queue` | Gemini | [gemini-queue.md](gemini-queue.md) | |
-| 2 | Xếp theo tài khoản và cụm (R2) | `research-cases` | Codex | giao sau | đợt 1 |
-| 2 | Trang hàng đợi trên dashboard | `research-dashboard` | Gemini | giao sau | đo hàng đợi |
+| 2 | Xếp theo tài khoản và cụm (R2) | `research-cases` | Codex | [codex-policies.md](codex-policies.md) | đợt 1 |
+| 2 | Trang hàng đợi trên dashboard | `research-dashboard` | Gemini | [gemini-dashboard.md](gemini-dashboard.md) | đo hàng đợi |
 | 2 | API nhận giao dịch mới và khôi phục trạng thái | `research-api` | Claude | giao sau | bộ phát lại |
 | 3 | Điểm mù và mô hình phụ (R3) | `research-blindspot` | Gemini | giao sau | R1 |
 | 3 | GNN cho đa đồ thị (R4) | `research-gnn` | Codex | giao sau | R1 |
