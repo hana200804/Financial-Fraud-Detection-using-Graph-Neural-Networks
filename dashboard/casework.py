@@ -14,7 +14,7 @@ from charts import (
 )
 from client import ApiError, ApiHttpError
 
-DEFAULT_CASEWORK_DAY = 6
+DEFAULT_CASEWORK_DAY = 10  # The day scripts/build_live.py prepares
 MAX_RECENCY_MINUTES = 4320
 
 # Mirror IBM column value ordering without importing finguard (separate container).
