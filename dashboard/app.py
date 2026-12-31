@@ -14,18 +14,23 @@ if _DASHBOARD_DIR not in sys.path:
     sys.path.insert(0, _DASHBOARD_DIR)
 
 from charts import (
+    DEFAULT_QUEUE_K,
     LABEL_VI,
     METRIC_LABELS,
     PERIOD_LABELS,
+    QUEUE_BUDGETS,
+    QUEUE_LABEL_VI,
     build_comparisons_figure,
     build_drift_illicit_figure,
     build_drift_metrics_figure,
     build_drift_psi_figure,
     build_evaluation_ap_figure,
+    build_queue_stacked_figure,
     build_transaction_graph_figure,
     format_int,
     format_run_label,
     summarize_drift,
+    summarize_queue,
 )
 from client import (
     DEFAULT_API_URL,
@@ -37,6 +42,7 @@ from client import (
 
 MIN_STEP = 35
 MAX_STEP = 49
+ALL_STEPS = tuple(range(MIN_STEP, MAX_STEP + 1))
 ALERT_PAGE_SIZE = 500
 
 
@@ -61,7 +67,20 @@ def _get_drift_step(api: Any) -> int:
     return int(st.session_state["drift_step"])
 
 
+def _get_snapshot(api: Any, step: int) -> dict[str, Any]:
+    """Fetch /snapshots/{step} at most once per session."""
+    cache = st.session_state.setdefault("snapshots_by_step", {})
+    if step not in cache:
+        cache[step] = api.snapshot(step)
+    return cache[step]
+
+
 def _fetch_all_alerts(api: Any, step: int) -> list[dict[str, Any]]:
+    """Fetch all alerts for a time step at most once per session."""
+    cache = st.session_state.setdefault("alerts_by_step", {})
+    if step in cache:
+        return cache[step]
+
     items: list[dict[str, Any]] = []
     offset = 0
     while True:
@@ -73,6 +92,7 @@ def _fetch_all_alerts(api: Any, step: int) -> list[dict[str, Any]]:
             break
         offset += len(batch)
     items.sort(key=lambda row: (-float(row["score"]), int(row["tx_id"])))
+    cache[step] = items
     return items
 
 
@@ -151,7 +171,7 @@ def _render_replay_page(api: Any) -> None:
             st.rerun()
 
     drift_step = _get_drift_step(api)
-    snapshot = api.snapshot(step)
+    snapshot = _get_snapshot(api, step)
     alerts = _fetch_all_alerts(api, step)
 
     true_alerts = sum(1 for item in alerts if item.get("label") == "illicit")
@@ -271,6 +291,94 @@ def _render_replay_page(api: Any) -> None:
             st.rerun()
 
 
+def _render_queue_page(api: Any) -> None:
+    st.header("Hàng đợi điều tra")
+
+    ctrl_step, ctrl_k = st.columns([3, 2], vertical_alignment="bottom")
+    with ctrl_step:
+        step = st.slider(
+            "Chọn time step (35–49)",
+            min_value=MIN_STEP,
+            max_value=MAX_STEP,
+            key="time_step",
+        )
+    with ctrl_k:
+        k = int(
+            st.radio(
+                "Ngân sách mở mỗi bước (K)",
+                options=list(QUEUE_BUDGETS),
+                horizontal=True,
+                key="queue_k",
+            )
+        )
+
+    drift_step = _get_drift_step(api)
+    step_summaries: list[dict[str, Any]] = []
+    current_summary: dict[str, Any] | None = None
+
+    for s in ALL_STEPS:
+        snapshot = _get_snapshot(api, s)
+        alerts = _fetch_all_alerts(api, s)
+        illicit_total = int((snapshot.get("labels") or {}).get("illicit", 0))
+        summary = summarize_queue(alerts, k, illicit_total)
+        row = {"time_step": s, **summary}
+        step_summaries.append(row)
+        if s == step:
+            current_summary = summary
+
+    assert current_summary is not None
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Đã mở", format_int(current_summary["reviewed"]))
+    m2.metric("Xác nhận bất hợp pháp", format_int(current_summary["illicit"]))
+    m3.metric("Xác nhận hợp pháp", format_int(current_summary["licit"]))
+    m4.metric("Chưa rõ", format_int(current_summary["unknown"]))
+
+    st.markdown(
+        f"Ngoài danh sách mở của bước {step} còn "
+        f"**{format_int(current_summary['missed_illicit'])}** giao dịch bất hợp pháp đã biết "
+        f"(trên tổng **{format_int(current_summary['illicit_total'])}**)."
+    )
+
+    if current_summary["below_budget"]:
+        if current_summary["reviewed"] == 0:
+            st.info(
+                f"Bước {step} không có giao dịch nào vượt ngưỡng mô hình nên mở 0 giao dịch "
+                f"(ngân sách đang chọn là {format_int(k)})."
+            )
+        else:
+            st.info(
+                f"Hàng đợi chỉ gồm giao dịch vượt ngưỡng mô hình: bước {step} chỉ có "
+                f"{format_int(current_summary['total_alerts'])} cảnh báo, ít hơn ngân sách "
+                f"{format_int(k)}, nên chỉ mở {format_int(current_summary['reviewed'])} giao dịch."
+            )
+
+    st.plotly_chart(
+        build_queue_stacked_figure(step_summaries, k=k, drift_step=drift_step),
+        width="stretch",
+    )
+    st.caption(
+        'Mục "Chưa rõ" không có nghĩa là cảnh báo sai, vì dữ liệu gốc không gán nhãn cho phần lớn giao dịch.'
+    )
+
+    st.subheader(f"Danh sách giao dịch được mở tại bước {step}")
+    if not current_summary["items"]:
+        st.caption(f"Không có giao dịch nào được mở tại bước {step}.")
+    else:
+        queue_df = pd.DataFrame(
+            [
+                {
+                    "Thứ hạng": item["rank"],
+                    "Mã giao dịch": item["tx_id"],
+                    "Điểm rủi ro": round(float(item["score"]), 4),
+                    "Kết quả": QUEUE_LABEL_VI.get(item["label"], item["label"]),
+                }
+                for item in current_summary["items"]
+            ]
+        )
+        st.dataframe(queue_df, width="stretch", hide_index=True)
+
+
 def _render_evaluation_page(api: Any) -> None:
     st.header("Đánh giá mô hình")
 
@@ -378,8 +486,9 @@ def main() -> None:
         layout="wide",
     )
 
-    # Streamlit drops the state of widgets that are not rendered, so keep the step across pages.
+    # Streamlit drops the state of widgets that are not rendered, so keep shared controls across pages.
     st.session_state["time_step"] = st.session_state.get("time_step", MIN_STEP)
+    st.session_state["queue_k"] = st.session_state.get("queue_k", DEFAULT_QUEUE_K)
 
     api = _get_client()
     api_url = getattr(
@@ -409,7 +518,7 @@ def main() -> None:
     st.sidebar.caption(f"Mô hình đang chạy: **{model_txt}**")
     page = st.sidebar.radio(
         "Trang",
-        options=["Phát lại", "Đánh giá", "Drift"],
+        options=["Phát lại", "Hàng đợi điều tra", "Đánh giá", "Drift"],
         key="page",
     )
     st.sidebar.caption(
@@ -419,6 +528,8 @@ def main() -> None:
     try:
         if page == "Phát lại":
             _render_replay_page(api)
+        elif page == "Hàng đợi điều tra":
+            _render_queue_page(api)
         elif page == "Đánh giá":
             _render_evaluation_page(api)
         else:
