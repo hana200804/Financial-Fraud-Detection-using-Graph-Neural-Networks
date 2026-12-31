@@ -9,11 +9,20 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from finguard.ibm.columns import FORMAT_FEATURES
 from finguard.models import baselines
 
 ROOT = Path(__file__).resolve().parents[1]
 KEYS = ["tx_id", "time_step"]
-VIEWS = {"tx": None, "minute": "minute", "day_end": "day_end"}  # History file added to tx.parquet
+VIEWS = {
+    "tx": {},
+    "minute": {"history": "minute"},
+    "day_end": {"history": "day_end"},
+    # Does the result rest on the payment format, which the simulator ties to laundering?
+    "minute_noformat": {"history": "minute", "drop": FORMAT_FEATURES},
+    # Learns only laundering outside every described attempt. Rows of attempts are left out.
+    "none": {"history": "minute", "only_none": True},
+}
 
 
 def read_block(directory: Path, name: str, keys: pd.DataFrame) -> pd.DataFrame:
@@ -25,7 +34,7 @@ def read_block(directory: Path, name: str, keys: pd.DataFrame) -> pd.DataFrame:
 
 def main(argv=None, root: Path = ROOT) -> None:
     parser = argparse.ArgumentParser(description="Train the research views on IBM AML HI-Small.")
-    parser.add_argument("--views", nargs="+", choices=VIEWS, default=list(VIEWS))
+    parser.add_argument("--views", nargs="+", choices=VIEWS, required=True)
     parser.add_argument("--seeds", nargs="+", type=int, metavar="SEED")
     args = parser.parse_args(argv)
 
@@ -42,22 +51,26 @@ def main(argv=None, root: Path = ROOT) -> None:
         params = {**params, "device": "cuda"}
 
     data = root / research["replay"]["processed_dir"]
-    tx = pd.read_parquet(data / "transactions.parquet", columns=[*KEYS, "label"])
+    tx = pd.read_parquet(data / "transactions.parquet", columns=[*KEYS, "label", "attempt"])
+    outside_attempts = tx["attempt"].isin(["", "NONE"]).to_numpy()
     day = tx["time_step"].to_numpy()
     base = read_block(data, "tx", tx[KEYS])
     destination = root / "data/predictions/research"
     destination.mkdir(parents=True, exist_ok=True)
 
     for view in args.views:
-        history = VIEWS[view]
-        features = base if history is None else pd.concat(
-            [base, read_block(data, history, tx[KEYS])], axis=1
-        )
+        options = VIEWS[view]
+        features = base
+        if "history" in options:
+            features = pd.concat([base, read_block(data, options["history"], tx[KEYS])], axis=1)
+        features = features.drop(columns=options.get("drop", []))
         columns = features.columns.tolist()
         scored = []
         for score_day in score_days:
             # Nothing from the scored day or later reaches training, early stopping, or the threshold.
             known = day < score_day
+            if options.get("only_none"):
+                known &= outside_attempts
             training = features.loc[known].assign(
                 label=tx.loc[known, "label"],
                 split=np.where(day[known] == score_day - 1, "val", "train"),

@@ -23,8 +23,18 @@ policies:
   select_days: [6, 7, 8]
   confirm_days: [9, 10]
 
+# R3: give part of the budget to a second model for laundering outside every attempt (NONE).
+blindspot:
+  primary: minute
+  secondary: none
+  shares: [0.05, 0.1, 0.2]
+  select_days: [6, 7, 8]
+  confirm_days: [9, 10]
+
 # Pairs are a - b. Added per question, always before that question is run.
 comparisons:
   r1:
     - {a: minute, b: day_end}  # What scoring at once costs
     - {a: minute, b: tx}  # What history adds
+  format:
+    - {a: minute_noformat, b: minute}  # How much rests on the payment format

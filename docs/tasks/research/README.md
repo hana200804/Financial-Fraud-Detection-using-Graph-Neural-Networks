@@ -62,6 +62,8 @@ So `minute − day_end` (cái giá của việc chấm sớm) và `minute − tx
 
 **Thí nghiệm R2.** Giữ nguyên điểm của `minute`, chỉ đổi cách chọn 100 giao dịch. Sáu cách và các mức trần nằm trong `configs/research.yaml`, mục `policies`. Vì thử nhiều cách, cấu hình được chọn trên ngày 6–8 rồi mới so với đối chứng trên ngày 9–10. Kết luận chỉ dựa trên ngày 9–10.
 
+**Thí nghiệm R3.** 44% giao dịch rửa tiền trong mười ngày đầu là `NONE`, không thuộc vụ nào. Một mô hình phụ chỉ học nhóm này, và nhận 5%, 10% hoặc 20% lượt mở. Mục tiêu ở đây là `NONE`, nên ba điều kiện đảo vai: số `NONE` tìm được tăng ít nhất 5%, cận dưới KTC 95% lớn hơn 0 (bootstrap theo từng giao dịch `NONE`), và số vụ không giảm quá 5%. Tỷ lệ được chọn trên ngày 6–8, kết luận trên ngày 9–10. Kèm theo là phép thử `minute_noformat`: bỏ hình thức thanh toán để xem kết quả có dựa vào dấu vết của bộ sinh dữ liệu không.
+
 **File điểm.** Mỗi lượt chạy là `data/predictions/research/<tên>.parquet`: `tx_id`, `time_step`, rồi mỗi seed một cột `seed_<số>`, chỉ gồm các ngày chấm, cùng thứ tự với `transactions.parquet`. Mọi phần sau đọc và ghi theo dạng này.
 
 ## Các phần và nhánh
@@ -76,7 +78,7 @@ Mỗi phần một nhánh, một pull request. Phần sau bắt đầu khi phầ
 | 2 | Xếp theo tài khoản và cụm (R2) | `research-cases` | Codex | [codex-policies.md](codex-policies.md) | đợt 1 |
 | 2 | Trang hàng đợi trên dashboard | `research-dashboard` | Gemini | [gemini-dashboard.md](gemini-dashboard.md) | đo hàng đợi |
 | 2 | API nhận giao dịch mới và khôi phục trạng thái | `research-api` | Claude | giao sau | bộ phát lại |
-| 3 | Điểm mù và mô hình phụ (R3) | `research-blindspot` | Gemini | giao sau | R1 |
+| 3 | Điểm mù và mô hình phụ (R3) | `research-blindspot` | Gemini | [gemini-blindspot.md](gemini-blindspot.md) | R1 |
 | 3 | GNN cho đa đồ thị (R4) | `research-gnn` | Codex | giao sau | R1 |
 | 4 | Nhãn trễ và cập nhật mô hình (R5) | `research-delay` | Codex | giao sau | R1 |
 | 4 | Màn hình điều tra và phản hồi | `research-casework` | Gemini | giao sau | API, R2 |
