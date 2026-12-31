@@ -54,6 +54,13 @@ def main(argv=None, root: Path = ROOT) -> None:
     p50, p95, worst = np.percentile(latency, [50, 95, 100])
     print(f"{len(day):,} transactions, largest score gap {gap.max():.1e}, above 1e-5: {(gap > 1e-5).sum()}")
     print(f"Latency in process: p50 {p50:.1f} ms, p95 {p95:.1f} ms, max {worst:.1f} ms")
+    top = client.get("/v2/queue", params={"day": int(day["time_step"].iloc[0]), "k": 1}).json()["items"][0]
+    detail = client.get(f"/v2/transactions/{top['tx_id']}").json()
+    print(f"Top transaction: score {detail['score']:.4f}, {len(detail['related'])} related, reasons:")
+    for reason in detail["reasons"]:
+        print(f"  {reason['feature']} = {reason['value']:.3f} ({reason['contribution']:+.3f})")
+    if not detail["reasons"] or detail["rank"] != 1:
+        raise SystemExit("The top transaction has no reasons or a wrong rank")
     if gap.max() > 1e-5:
         raise SystemExit("Live scores differ from the batch pipeline")
 

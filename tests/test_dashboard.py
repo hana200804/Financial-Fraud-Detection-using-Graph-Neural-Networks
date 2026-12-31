@@ -16,6 +16,7 @@ APP_PATH = DASHBOARD_DIR / "app.py"
 if str(DASHBOARD_DIR) not in sys.path:
     sys.path.insert(0, str(DASHBOARD_DIR))
 
+import casework  # noqa: E402
 import charts  # noqa: E402
 import client  # noqa: E402
 
@@ -1000,7 +1001,13 @@ def test_app_queue_page_changes_with_k_caches_alerts_and_checks_copy() -> None:
 
     # Sidebar places "Hàng đợi điều tra" immediately after "Phát lại".
     page_radio = at.sidebar.radio(key="page")
-    assert list(page_radio.options) == ["Phát lại", "Hàng đợi điều tra", "Đánh giá", "Drift"]
+    assert list(page_radio.options) == [
+        "Phát lại",
+        "Hàng đợi điều tra",
+        "Điều tra giao dịch mới",
+        "Đánh giá",
+        "Drift",
+    ]
 
     page_radio.set_value("Hàng đợi điều tra").run()
     assert not at.exception
@@ -1132,3 +1139,344 @@ def test_app_queue_page_handles_api_errors_gracefully() -> None:
     assert not at_conn.exception
     assert len(at_conn.error) == 1
     assert "Không thể kết nối" in at_conn.error[0].value
+
+
+# --- Casework page (/v2), reason translation, and related flow graph tests ---
+
+
+class CaseworkFakeClient(FakeFinGuardClient):
+    """In-memory fake API client supporting /v2 casework endpoints."""
+
+    def __init__(
+        self,
+        *,
+        v2_enabled: bool = True,
+        fail_decision_error: Exception | None = None,
+    ) -> None:
+        super().__init__()
+        self.v2_enabled = v2_enabled
+        self.fail_decision_error = fail_decision_error
+        self._next_decision_id = 1
+        self._decisions: dict[int, list[dict[str, Any]]] = {2001: [], 2002: []}
+        self._txs: dict[int, dict[str, Any]] = {
+            2001: {
+                "tx_id": 2001,
+                "timestamp": "2022-09-06T09:15:00",
+                "from_bank": 10,
+                "from_account": "ACC1",
+                "to_bank": 20,
+                "to_account": "ACC2",
+                "amount_paid": 12500.5,
+                "payment_currency": "US Dollar",
+                "receiving_currency": "US Dollar",
+                "payment_format": "Wire",
+                "day": 6,
+                "score": 0.9412,
+                "rank": 1,
+                "reasons": [
+                    {"feature": "src_out_tx_24h", "value": 41.0, "contribution": 0.82},
+                    {"feature": "format_6", "value": 1.0, "contribution": 0.35},
+                ],
+                "related": [
+                    {
+                        "tx_id": 1990,
+                        "timestamp": "2022-09-06T08:00:00",
+                        "src": "10:ACC1",
+                        "dst": "30:ACC3",
+                        "score": 0.44,
+                    },
+                    {
+                        "tx_id": 1980,
+                        "timestamp": "2022-09-05T14:20:00",
+                        "src": "40:ACC4",
+                        "dst": "20:ACC2",
+                        "score": None,
+                    },
+                ],
+            },
+            2002: {
+                "tx_id": 2002,
+                "timestamp": "2022-09-06T11:40:00",
+                "from_bank": 15,
+                "from_account": "ACC9",
+                "to_bank": 15,
+                "to_account": "ACC8",
+                "amount_paid": 3200.0,
+                "payment_currency": "Euro",
+                "receiving_currency": "US Dollar",
+                "payment_format": "ACH",
+                "day": 6,
+                "score": 0.8735,
+                "rank": 2,
+                "reasons": [
+                    {"feature": "same_bank", "value": 1.0, "contribution": 0.51},
+                    {"feature": "pair_back_tx_72h", "value": 3.0, "contribution": 0.29},
+                ],
+                "related": [],
+            },
+        }
+
+    def live_queue(self, day: int, k: int = 100) -> dict[str, Any]:
+        if not self.v2_enabled:
+            raise client.ApiHttpError(404, "Not Found")
+        if day != 6:
+            return {"day": day, "k": k, "received": 0, "items": []}
+        items = []
+        for tx_id in (2001, 2002)[:k]:
+            tx = self._txs[tx_id]
+            tx_decisions = self._decisions[tx_id]
+            latest = tx_decisions[0]["decision"] if tx_decisions else None
+            items.append({
+                "tx_id": tx["tx_id"],
+                "timestamp": tx["timestamp"],
+                "from_bank": tx["from_bank"],
+                "from_account": tx["from_account"],
+                "to_bank": tx["to_bank"],
+                "to_account": tx["to_account"],
+                "amount_paid": tx["amount_paid"],
+                "payment_currency": tx["payment_currency"],
+                "receiving_currency": tx["receiving_currency"],
+                "payment_format": tx["payment_format"],
+                "rank": tx["rank"],
+                "score": tx["score"],
+                "decision": latest,
+            })
+        return {"day": day, "k": k, "received": len(items), "items": items}
+
+    def live_transaction(self, tx_id: int) -> dict[str, Any]:
+        if not self.v2_enabled:
+            raise client.ApiHttpError(404, "Not Found")
+        if tx_id not in self._txs:
+            raise client.ApiHttpError(404, f"Unknown scored tx_id: {tx_id}")
+        return {**self._txs[tx_id], "decisions": list(self._decisions[tx_id])}
+
+    def record_decision(
+        self, tx_id: int, decision: str, note: str = ""
+    ) -> dict[str, Any]:
+        if not self.v2_enabled:
+            raise client.ApiHttpError(404, "Not Found")
+        if self.fail_decision_error is not None:
+            raise self.fail_decision_error
+        record = {
+            "id": self._next_decision_id,
+            "tx_id": tx_id,
+            "decision": decision,
+            "note": note,
+            "created_at": f"2026-12-31T08:00:{self._next_decision_id:02d}Z",
+        }
+        self._next_decision_id += 1
+        self._decisions[tx_id].insert(0, record)
+        return record
+
+
+def test_client_calls_v2_casework_endpoints() -> None:
+    seen: list[tuple[str, str, bytes]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, str(request.url), request.content))
+        if request.url.path == "/v2/queue":
+            return httpx.Response(200, json={"day": 6, "k": 50, "received": 0, "items": []})
+        if request.url.path == "/v2/transactions/2001":
+            return httpx.Response(200, json={"tx_id": 2001, "decisions": []})
+        if request.url.path == "/v2/transactions/2001/decisions":
+            return httpx.Response(
+                201,
+                json={
+                    "id": 1,
+                    "tx_id": 2001,
+                    "decision": "suspicious",
+                    "note": "Check wire",
+                    "created_at": "2026-12-31T08:00:00Z",
+                },
+            )
+        return httpx.Response(404, json={"detail": "Not Found"})
+
+    with client.FinGuardClient(
+        base_url="http://fake-api:8000", transport=httpx.MockTransport(handler)
+    ) as api:
+        assert api.live_queue(6, k=50)["day"] == 6
+        assert api.live_transaction(2001)["tx_id"] == 2001
+        created = api.record_decision(2001, "suspicious", note="Check wire")
+        assert created["decision"] == "suspicious"
+
+    assert any(m == "GET" and "/v2/queue?day=6&k=50" in u for m, u, _ in seen)
+    assert any(m == "GET" and u.endswith("/v2/transactions/2001") for m, u, _ in seen)
+    assert any(
+        m == "POST" and u.endswith("/v2/transactions/2001/decisions") and b"Check wire" in body
+        for m, u, body in seen
+    )
+
+
+def test_explain_reason_covers_every_tx_and_history_feature_column() -> None:
+    from finguard.ibm.columns import CURRENCIES, PAYMENT_FORMATS, TX_FEATURES
+    from finguard.replay.history import HISTORY_FEATURES
+
+    # Dashboard lookup lists stay in sync with finguard.ibm.columns without importing it.
+    assert list(casework.CURRENCIES) == CURRENCIES
+    assert list(casework.PAYMENT_FORMATS) == PAYMENT_FORMATS
+    import ast
+    for fname in ("app.py", "casework.py", "charts.py", "client.py"):
+        tree = ast.parse((DASHBOARD_DIR / fname).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                assert all(not a.name.startswith("finguard") for a in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                assert not (node.module or "").startswith("finguard")
+
+    # Exact example from the specification.
+    assert (
+        casework.explain_reason("src_out_tx_24h", 41)
+        == "Bên gửi đã chuyển 41 giao dịch trong 24 giờ trước đó"
+    )
+    assert casework.explain_reason("hour", 0.375) == "Thời điểm giao dịch trong ngày lúc 09:00"
+    assert "72 giờ trước đó" in casework.explain_reason("minutes_since_pair", 4320)
+    assert "15 phút" in casework.explain_reason("minutes_since_src_out", 15)
+    assert "2 giờ 30 phút" in casework.explain_reason("minutes_since_dst_in", 150)
+
+    all_columns = TX_FEATURES + HISTORY_FEATURES
+    assert len(all_columns) == 87
+    for col in all_columns:
+        sentence = casework.explain_reason(col, 1.0)
+        assert isinstance(sentence, str) and len(sentence) > 10
+        # Must not hit the raw-name fallback for any known feature.
+        assert col not in sentence, f"Feature {col} fell back to generic text: {sentence}"
+
+
+def test_build_related_flow_figure_distinguishes_current_and_draws_arrows() -> None:
+    detail = {
+        "tx_id": 2001,
+        "timestamp": "2022-09-06T09:15:00",
+        "from_bank": 10,
+        "from_account": "ACC1",
+        "to_bank": 20,
+        "to_account": "ACC2",
+        "amount_paid": 12500.5,
+        "payment_currency": "US Dollar",
+        "score": 0.9412,
+        "related": [
+            {
+                "tx_id": 1990,
+                "timestamp": "2022-09-06T08:00:00",
+                "src": "10:ACC1",
+                "dst": "20:ACC2",
+                "score": 0.55,
+            },
+            {
+                "tx_id": 1989,
+                "timestamp": "2022-09-06T07:30:00",
+                "src": "30:ACC3",
+                "dst": "10:ACC1",
+                "score": None,
+            },
+        ],
+    }
+    fig = charts.build_related_flow_figure(detail)
+    assert isinstance(fig, go.Figure)
+    current_trace = next(t for t in fig.data if t.name == "Giao dịch đang xem")
+    assert current_trace.line.color == charts.COLOR_ORANGE
+    # One orange arrow for inspected tx + two arrows for the two related edges.
+    assert len(fig.layout.annotations) == 3
+    assert any(ann.arrowcolor == charts.COLOR_ORANGE for ann in fig.layout.annotations)
+
+    # Empty related and self-transfer both render cleanly without errors.
+    empty_rel_fig = charts.build_related_flow_figure({**detail, "related": []})
+    assert isinstance(empty_rel_fig, go.Figure)
+    assert len(empty_rel_fig.layout.annotations) == 1
+
+    self_tx_fig = charts.build_related_flow_figure(
+        {**detail, "to_bank": 10, "to_account": "ACC1", "related": []}
+    )
+    assert isinstance(self_tx_fig, go.Figure)
+
+
+def test_app_casework_select_row_record_decision_and_update_progress() -> None:
+    fake = CaseworkFakeClient()
+    at = AppTest.from_file(str(APP_PATH), default_timeout=15)
+    at.session_state["api_client"] = fake
+    at.run()
+    assert not at.exception
+
+    at.sidebar.radio(key="page").set_value("Điều tra giao dịch mới").run()
+    assert not at.exception
+
+    # Initial progress and queue table structure.
+    markdown_text = "\n".join(m.value for m in at.markdown)
+    assert "Đã xử lý 0 trong 2" in markdown_text
+    queue_df = at.dataframe[0].value
+    assert list(queue_df.columns) == [
+        "Thứ hạng",
+        "Mã",
+        "Điểm",
+        "Giờ",
+        "Tài khoản gửi",
+        "Tài khoản nhận",
+        "Số tiền",
+        "Quyết định",
+    ]
+    assert list(queue_df["Quyết định"]) == ["Chưa xử lý", "Chưa xử lý"]
+
+    # Fixed footer disclaimer is present.
+    captions = "\n".join(c.value for c in at.caption).lower()
+    assert "gợi ý thứ tự mở" in captions and "không phải kết luận" in captions
+
+    # Select row 2 (tx_id=2002) and verify its reasons in Vietnamese.
+    at.selectbox(key="casework_selected_tx_id").set_value(2002).run()
+    assert not at.exception
+    md_2002 = "\n".join(m.value for m in at.markdown)
+    assert "Tài khoản gửi và nhận thuộc cùng một ngân hàng" in md_2002
+    assert "Bên nhận đã chuyển ngược lại cho bên gửi 3 giao dịch trong 72 giờ trước đó" in md_2002
+
+    # Enter note and click "Đáng ngờ" -> progress, table, and decision history update immediately.
+    at.text_area(key="casework_note_2002").set_value("Chuyển ngược nhiều lần").run()
+    at.button(key="casework_btn_suspicious").click().run()
+    assert not at.exception
+
+    md_after = "\n".join(m.value for m in at.markdown)
+    assert "Đã xử lý 1 trong 2" in md_after
+    updated_queue = at.dataframe[0].value
+    row_2002 = updated_queue.loc[updated_queue["Mã"] == 2002].iloc[0]
+    assert row_2002["Quyết định"] == "Đáng ngờ"
+    # Second dataframe on the page is the decision history table.
+    history_df = at.dataframe[1].value
+    assert len(history_df) == 1
+    assert history_df.iloc[0]["Quyết định"] == "Đáng ngờ"
+    assert history_df.iloc[0]["Ghi chú"] == "Chuyển ngược nhiều lần"
+    assert at.text_area(key="casework_note_2002").value == ""
+
+
+def test_app_casework_shows_guidance_when_v2_not_enabled() -> None:
+    at = AppTest.from_file(str(APP_PATH), default_timeout=15)
+    at.session_state["api_client"] = CaseworkFakeClient(v2_enabled=False)
+    at.run()
+    at.sidebar.radio(key="page").set_value("Điều tra giao dịch mới").run()
+
+    assert not at.exception
+    # Must NOT show red error box when /v2 returns 404.
+    assert len(at.error) == 0
+    guidance = "\n".join(
+        [i.value for i in at.info]
+        + [m.value for m in at.markdown]
+        + [c.value for c in at.code]
+    )
+    assert "FINGUARD_LIVE_DIR" in guidance
+
+
+def test_app_casework_keeps_note_when_decision_post_fails() -> None:
+    fake = CaseworkFakeClient(
+        fail_decision_error=client.ApiHttpError(500, "SQLite busy")
+    )
+    at = AppTest.from_file(str(APP_PATH), default_timeout=15)
+    at.session_state["api_client"] = fake
+    at.run()
+    at.sidebar.radio(key="page").set_value("Điều tra giao dịch mới").run()
+    assert not at.exception
+
+    draft_note = "Cần kiểm tra thêm nguồn tiền từ ngân hàng 10"
+    at.text_area(key="casework_note_2001").set_value(draft_note).run()
+    at.button(key="casework_btn_needs_more").click().run()
+
+    assert not at.exception
+    assert len(at.warning) >= 1
+    assert "SQLite busy" in at.warning[0].value
+    assert at.text_area(key="casework_note_2001").value == draft_note
+    assert "Đã xử lý 0 trong 2" in "\n".join(m.value for m in at.markdown)
