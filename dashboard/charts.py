@@ -24,6 +24,15 @@ LABEL_VI = {
     "unknown": "Chưa có nhãn (unknown)",
 }
 
+QUEUE_BUDGETS: tuple[int, ...] = (20, 50, 100, 200, 500)
+DEFAULT_QUEUE_K = 100
+
+QUEUE_LABEL_VI = {
+    "illicit": "Bất hợp pháp",
+    "licit": "Hợp pháp",
+    "unknown": "Chưa rõ",
+}
+
 PERIOD_LABELS = {
     "all": "Toàn bộ",
     "before_43": "Trước bước 43",
@@ -121,6 +130,176 @@ def _mean_valid(rows: list[dict[str, Any]], key: str) -> float | None:
     vals = [_clean_number(row.get(key)) for row in rows]
     clean = [v for v in vals if v is not None]
     return (sum(clean) / len(clean)) if clean else None
+
+
+def summarize_queue(
+    alerts: list[dict[str, Any]],
+    k: int,
+    illicit_total: int,
+) -> dict[str, Any]:
+    """Summarize opening the top-k thresholded alerts for one time step.
+
+    Alerts are ranked by descending score, breaking ties by ascending tx_id.
+    Pure function without Streamlit dependencies so it can be unit-tested directly.
+    """
+    if isinstance(k, bool) or not isinstance(k, int) or k <= 0:
+        raise ValueError("k phải là số nguyên dương.")
+
+    illicit_total_int = int(illicit_total)
+    if illicit_total_int < 0:
+        raise ValueError("illicit_total không được âm.")
+
+    ordered = sorted(
+        alerts or [],
+        key=lambda row: (-float(row["score"]), int(row["tx_id"])),
+    )
+    opened = ordered[:k]
+
+    illicit = sum(1 for item in opened if item.get("label") == "illicit")
+    licit = sum(1 for item in opened if item.get("label") == "licit")
+    unknown = len(opened) - illicit - licit
+    reviewed = len(opened)
+    missed_illicit = max(0, illicit_total_int - illicit)
+
+    items = [
+        {
+            "rank": rank,
+            "tx_id": int(item["tx_id"]),
+            "score": float(item["score"]),
+            "label": str(item.get("label", "unknown")),
+        }
+        for rank, item in enumerate(opened, start=1)
+    ]
+
+    return {
+        "k": k,
+        "total_alerts": len(ordered),
+        "reviewed": reviewed,
+        "illicit": illicit,
+        "licit": licit,
+        "unknown": unknown,
+        "illicit_total": illicit_total_int,
+        "missed_illicit": missed_illicit,
+        "below_budget": reviewed < k,
+        "items": items,
+    }
+
+
+def build_queue_stacked_figure(
+    step_summaries: list[dict[str, Any]],
+    *,
+    k: int,
+    drift_step: int = 43,
+) -> go.Figure:
+    """Build a 15-step stacked bar chart of opened alerts (illicit, licit, unknown).
+
+    Uses both the existing color palette and distinct overlay fill patterns so the
+    three segments remain distinguishable without relying on color alone.
+    """
+    rows = sorted(step_summaries or [], key=lambda r: int(r["time_step"]))
+    if not rows:
+        return _empty_figure(
+            "Kết quả mở hàng đợi theo time step",
+            "Chưa có dữ liệu hàng đợi để hiển thị.",
+        )
+
+    xs = [int(r["time_step"]) for r in rows]
+    x_range = _drift_x_range(rows)
+
+    def _build_hovers(segment_name: str, key: str) -> list[str]:
+        hovers: list[str] = []
+        for row in rows:
+            step = int(row["time_step"])
+            reviewed = int(row.get("reviewed", 0))
+            illicit = int(row.get("illicit", 0))
+            licit = int(row.get("licit", 0))
+            unknown = int(row.get("unknown", 0))
+            seg_val = int(row.get(key, 0))
+            lines = [
+                f"<b>Bước {step}</b> — {segment_name}: {format_int(seg_val)}",
+                f"Đã mở: {format_int(reviewed)} / {format_int(k)}",
+                f"Bất hợp pháp: {format_int(illicit)}",
+                f"Hợp pháp: {format_int(licit)}",
+                f"Chưa rõ: {format_int(unknown)}",
+            ]
+            if row.get("missed_illicit") is not None:
+                lines.append(
+                    f"Bất hợp pháp ngoài danh sách: {format_int(row['missed_illicit'])}"
+                )
+            hovers.append("<br>".join(lines))
+        return hovers
+
+    segments = [
+        (
+            "Bất hợp pháp",
+            "illicit",
+            dict(
+                color=COLOR_RED,
+                pattern=dict(shape=""),
+                line=dict(color="#ffffff", width=0.6),
+            ),
+        ),
+        (
+            "Hợp pháp",
+            "licit",
+            dict(
+                color=COLOR_BLUE,
+                pattern=dict(
+                    shape="/",
+                    fillmode="overlay",
+                    fgcolor="rgba(255,255,255,0.55)",
+                    size=8,
+                ),
+                line=dict(color="#ffffff", width=0.6),
+            ),
+        ),
+        (
+            "Chưa rõ",
+            "unknown",
+            dict(
+                color=COLOR_NEUTRAL,
+                pattern=dict(
+                    shape=".",
+                    fillmode="overlay",
+                    fgcolor="rgba(255,255,255,0.55)",
+                    size=8,
+                ),
+                line=dict(color="#ffffff", width=0.6),
+            ),
+        ),
+    ]
+
+    fig = go.Figure()
+    for label, key, marker_style in segments:
+        fig.add_trace(
+            go.Bar(
+                x=xs,
+                y=[int(r.get(key, 0)) for r in rows],
+                name=label,
+                marker=marker_style,
+                hovertext=_build_hovers(label, key),
+                hoverinfo="text",
+            )
+        )
+
+    _add_drift_vline(fig, drift_step)
+
+    fig.update_layout(
+        title=dict(
+            text=f"Kết quả mở hàng đợi theo time step (ngân sách K = {format_int(k)})",
+            y=0.97,
+            yanchor="top",
+        ),
+        barmode="stack",
+        xaxis_title="Time step",
+        yaxis_title="Số giao dịch được mở",
+        xaxis=dict(range=x_range, dtick=1),
+        yaxis=dict(rangemode="tozero"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        height=380,
+        margin=dict(l=65, r=25, t=85, b=45),
+    )
+    return fig
 
 
 def summarize_drift(drift_data: dict[str, Any]) -> dict[str, Any]:

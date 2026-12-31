@@ -810,3 +810,325 @@ def test_app_handles_non_json_html_response_at_health_and_inner_page() -> None:
     assert len(at_inner.error) == 1
     assert "http://wrong-service:8000" in at_inner.error[0].value
     assert "FINGUARD_API_URL" in at_inner.error[0].value
+
+
+# --- Queue page & summarize_queue tests ---
+
+
+class QueueFakeClient(FakeFinGuardClient):
+    """Fake client with rich alert lists across all 15 steps and call counters."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.alerts_calls: dict[int, int] = {}
+        self.snapshot_calls: dict[int, int] = {}
+
+        # Step 35: 120 alerts so K=20, K=100, and K=200 produce distinct counts.
+        # Top 20: 15 illicit, 1 licit, 4 unknown
+        # Rank 21..100 (80 items): 25 illicit, 4 licit, 51 unknown -> top 100 = 40 / 5 / 55
+        # Rank 101..120 (20 items): 2 illicit, 3 licit, 15 unknown -> top 200 = 42 / 8 / 70 (120 opened)
+        step35_labels = (
+            ["illicit"] * 15
+            + ["licit"] * 1
+            + ["unknown"] * 4
+            + ["illicit"] * 25
+            + ["licit"] * 4
+            + ["unknown"] * 51
+            + ["illicit"] * 2
+            + ["licit"] * 3
+            + ["unknown"] * 15
+        )
+        self._alerts[35] = [
+            {
+                "tx_id": 35000 + idx,
+                "score": round(0.99 - idx * 0.002, 4),
+                "label": lbl,
+            }
+            for idx, lbl in enumerate(step35_labels)
+        ]
+        self._snapshots[35] = {
+            "time_step": 35,
+            "transactions": 1200,
+            "edges": 1450,
+            "alerts": len(step35_labels),
+            "labels": {"illicit": 60, "licit": 900, "unknown": 240},
+        }
+
+        # Step 43: 100 alerts, mostly unknown (0 illicit, 2 licit, 98 unknown).
+        step43_labels = ["licit"] * 2 + ["unknown"] * 98
+        self._alerts[43] = [
+            {
+                "tx_id": 43000 + idx,
+                "score": round(0.90 - idx * 0.002, 4),
+                "label": lbl,
+            }
+            for idx, lbl in enumerate(step43_labels)
+        ]
+        self._snapshots[43] = {
+            "time_step": 43,
+            "transactions": 900,
+            "edges": 1000,
+            "alerts": len(step43_labels),
+            "labels": {"illicit": 15, "licit": 700, "unknown": 185},
+        }
+
+    def snapshot(self, step: int) -> dict[str, Any]:
+        self.snapshot_calls[step] = self.snapshot_calls.get(step, 0) + 1
+        return super().snapshot(step)
+
+    def snapshot_alerts(
+        self, step: int, limit: int = 50, offset: int = 0
+    ) -> dict[str, Any]:
+        self.alerts_calls[step] = self.alerts_calls.get(step, 0) + 1
+        return super().snapshot_alerts(step, limit=limit, offset=offset)
+
+
+def test_summarize_queue_manual_example_with_tie_break() -> None:
+    alerts = [
+        {"tx_id": 50, "score": 0.70, "label": "unknown"},
+        {"tx_id": 30, "score": 0.85, "label": "licit"},
+        {"tx_id": 10, "score": 0.85, "label": "illicit"},
+        {"tx_id": 20, "score": 0.95, "label": "illicit"},
+        {"tx_id": 40, "score": 0.60, "label": "illicit"},
+        {"tx_id": 60, "score": 0.70, "label": "unknown"},
+    ]
+    original_order = [row["tx_id"] for row in alerts]
+
+    summary = charts.summarize_queue(alerts, k=4, illicit_total=10)
+
+    # Pure function: does not mutate input list.
+    assert [row["tx_id"] for row in alerts] == original_order
+
+    assert summary["k"] == 4
+    assert summary["total_alerts"] == 6
+    assert summary["reviewed"] == 4
+    assert summary["illicit"] == 2
+    assert summary["licit"] == 1
+    assert summary["unknown"] == 1
+    assert summary["illicit_total"] == 10
+    assert summary["missed_illicit"] == 8
+    assert summary["below_budget"] is False
+    # Tied score 0.85 puts tx_id=10 before tx_id=30; tied score 0.70 puts tx_id=50 before tx_id=60.
+    assert [item["tx_id"] for item in summary["items"]] == [20, 10, 30, 50]
+    assert [item["rank"] for item in summary["items"]] == [1, 2, 3, 4]
+
+
+def test_summarize_queue_k_larger_than_alerts_and_empty() -> None:
+    few_alerts = [
+        {"tx_id": 1, "score": 0.9, "label": "illicit"},
+        {"tx_id": 2, "score": 0.8, "label": "licit"},
+        {"tx_id": 3, "score": 0.7, "label": "unknown"},
+    ]
+    over_budget = charts.summarize_queue(few_alerts, k=100, illicit_total=5)
+    assert over_budget["reviewed"] == 3
+    assert over_budget["total_alerts"] == 3
+    assert over_budget["illicit"] == 1
+    assert over_budget["licit"] == 1
+    assert over_budget["unknown"] == 1
+    assert over_budget["missed_illicit"] == 4
+    assert over_budget["below_budget"] is True
+    assert len(over_budget["items"]) == 3
+
+    empty = charts.summarize_queue([], k=20, illicit_total=7)
+    assert empty["reviewed"] == 0
+    assert empty["total_alerts"] == 0
+    assert empty["illicit"] == 0
+    assert empty["licit"] == 0
+    assert empty["unknown"] == 0
+    assert empty["illicit_total"] == 7
+    assert empty["missed_illicit"] == 7
+    assert empty["below_budget"] is True
+    assert empty["items"] == []
+
+    with pytest.raises(ValueError):
+        charts.summarize_queue(few_alerts, k=0, illicit_total=5)
+
+
+def test_build_queue_stacked_figure_structure_and_accessibility() -> None:
+    summaries = []
+    for step in range(35, 50):
+        if step < 43:
+            summaries.append(
+                {
+                    "time_step": step,
+                    "reviewed": 100,
+                    "illicit": 45,
+                    "licit": 5,
+                    "unknown": 50,
+                    "missed_illicit": 10,
+                }
+            )
+        else:
+            summaries.append(
+                {
+                    "time_step": step,
+                    "reviewed": 100,
+                    "illicit": 0,
+                    "licit": 2,
+                    "unknown": 98,
+                    "missed_illicit": 15,
+                }
+            )
+
+    fig = charts.build_queue_stacked_figure(summaries, k=100, drift_step=43)
+    assert isinstance(fig, go.Figure)
+    assert fig.layout.barmode == "stack"
+    assert [t.name for t in fig.data] == ["Bất hợp pháp", "Hợp pháp", "Chưa rõ"]
+    assert all(len(t.x) == 15 for t in fig.data)
+
+    # Distinct colors from palette AND distinct pattern shapes for color-vision accessibility.
+    colors = [t.marker.color for t in fig.data]
+    patterns = [t.marker.pattern.shape for t in fig.data]
+    assert colors == [charts.COLOR_RED, charts.COLOR_BLUE, charts.COLOR_NEUTRAL]
+    assert len(set(patterns)) == 3
+
+    # Hover tooltips contain step and counts; drift vline sits at step 43.
+    assert "Bước 43" in fig.data[2].hovertext[8]
+    assert "Chưa rõ: 98" in fig.data[2].hovertext[8]
+    assert any(s.x0 == 43 for s in fig.layout.shapes)
+
+    empty_fig = charts.build_queue_stacked_figure([], k=100, drift_step=43)
+    assert isinstance(empty_fig, go.Figure)
+
+
+def test_app_queue_page_changes_with_k_caches_alerts_and_checks_copy() -> None:
+    fake = QueueFakeClient()
+    at = AppTest.from_file(str(APP_PATH), default_timeout=15)
+    at.session_state["api_client"] = fake
+    at.run()
+    assert not at.exception
+
+    # Sidebar places "Hàng đợi điều tra" immediately after "Phát lại".
+    page_radio = at.sidebar.radio(key="page")
+    assert list(page_radio.options) == ["Phát lại", "Hàng đợi điều tra", "Đánh giá", "Drift"]
+
+    page_radio.set_value("Hàng đợi điều tra").run()
+    assert not at.exception
+
+    # Default K is 100.
+    assert at.radio(key="queue_k").value == 100
+    metrics_100 = {m.label: m.value for m in at.metric}
+    assert metrics_100 == {
+        "Đã mở": "100",
+        "Xác nhận bất hợp pháp": "40",
+        "Xác nhận hợp pháp": "5",
+        "Chưa rõ": "55",
+    }
+    assert len(at.info) == 0
+
+    markdown_text = "\n".join(m.value for m in at.markdown)
+    caption_text = "\n".join(c.value for c in at.caption)
+    assert "20" in markdown_text and "60" in markdown_text
+    assert "chưa rõ" in caption_text.lower()
+    assert "không có nghĩa là cảnh báo sai" in caption_text.lower()
+
+    # Forbidden terms ("recall", "precision") must not appear on the queue page.
+    all_text = "\n".join(
+        [h.value for h in at.header]
+        + [s.value for s in at.subheader]
+        + [m.label + " " + m.value for m in at.metric]
+        + [m.value for m in at.markdown]
+        + [c.value for c in at.caption]
+        + [i.value for i in at.info]
+    ).lower()
+    assert "recall" not in all_text
+    assert "precision" not in all_text
+
+    # Table displays opened items with rank, tx_id, score, result columns.
+    assert len(at.dataframe) == 1
+    df_100 = at.dataframe[0].value
+    assert list(df_100.columns) == ["Thứ hạng", "Mã giao dịch", "Điểm rủi ro", "Kết quả"]
+    assert len(df_100) == 100
+
+    # Change K to 20 -> counts and table rows update.
+    at.radio(key="queue_k").set_value(20).run()
+    assert not at.exception
+    metrics_20 = {m.label: m.value for m in at.metric}
+    assert metrics_20 == {
+        "Đã mở": "20",
+        "Xác nhận bất hợp pháp": "15",
+        "Xác nhận hợp pháp": "1",
+        "Chưa rõ": "4",
+    }
+    assert "45" in "\n".join(m.value for m in at.markdown)
+    assert len(at.dataframe[0].value) == 20
+    assert len(at.info) == 0
+
+    # Change K to 200 (> 120 alerts on step 35) -> opens 120 and explains below-budget behavior.
+    at.radio(key="queue_k").set_value(200).run()
+    assert not at.exception
+    metrics_200 = {m.label: m.value for m in at.metric}
+    assert metrics_200 == {
+        "Đã mở": "120",
+        "Xác nhận bất hợp pháp": "42",
+        "Xác nhận hợp pháp": "8",
+        "Chưa rõ": "70",
+    }
+    assert len(at.info) == 1
+    assert "vượt ngưỡng" in at.info[0].value.lower()
+    assert "120" in at.info[0].value
+
+    # Alerts for each of the 15 steps were fetched only once in the entire session.
+    assert set(fake.alerts_calls) == set(range(35, 50))
+    assert all(count == 1 for count in fake.alerts_calls.values())
+
+
+def test_app_queue_page_preserves_time_step_across_pages() -> None:
+    at = AppTest.from_file(str(APP_PATH), default_timeout=15)
+    at.session_state["api_client"] = QueueFakeClient()
+    at.run()
+    assert not at.exception
+
+    at.slider(key="time_step").set_value(42).run()
+    assert at.slider(key="time_step").value == 42
+
+    at.sidebar.radio(key="page").set_value("Hàng đợi điều tra").run()
+    assert not at.exception
+    assert at.slider(key="time_step").value == 42
+
+    at.slider(key="time_step").set_value(43).run()
+    assert not at.exception
+    assert at.slider(key="time_step").value == 43
+    metrics_43 = {m.label: m.value for m in at.metric}
+    assert metrics_43["Xác nhận bất hợp pháp"] == "0"
+    assert metrics_43["Chưa rõ"] == "98"
+
+    at.sidebar.radio(key="page").set_value("Đánh giá").run()
+    assert not at.exception
+    at.sidebar.radio(key="page").set_value("Phát lại").run()
+    assert not at.exception
+    assert at.slider(key="time_step").value == 43
+
+
+def test_app_queue_page_handles_api_errors_gracefully() -> None:
+    class FailingHttpQueueClient(FakeFinGuardClient):
+        def snapshot_alerts(
+            self, step: int, limit: int = 50, offset: int = 0
+        ) -> dict[str, Any]:
+            if step == 36:
+                raise client.ApiHttpError(500, "Internal Server Error")
+            return super().snapshot_alerts(step, limit=limit, offset=offset)
+
+    at_http = AppTest.from_file(str(APP_PATH), default_timeout=15)
+    at_http.session_state["api_client"] = FailingHttpQueueClient()
+    at_http.run()
+    at_http.sidebar.radio(key="page").set_value("Hàng đợi điều tra").run()
+    assert not at_http.exception
+    assert len(at_http.warning) == 1
+    assert "500" in at_http.warning[0].value
+
+    class FailingConnQueueClient(FakeFinGuardClient):
+        def snapshot_alerts(
+            self, step: int, limit: int = 50, offset: int = 0
+        ) -> dict[str, Any]:
+            if step == 36:
+                raise client.ApiUnavailableError("Connection reset")
+            return super().snapshot_alerts(step, limit=limit, offset=offset)
+
+    at_conn = AppTest.from_file(str(APP_PATH), default_timeout=15)
+    at_conn.session_state["api_client"] = FailingConnQueueClient()
+    at_conn.run()
+    at_conn.sidebar.radio(key="page").set_value("Hàng đợi điều tra").run()
+    assert not at_conn.exception
+    assert len(at_conn.error) == 1
+    assert "Không thể kết nối" in at_conn.error[0].value
