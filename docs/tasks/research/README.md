@@ -89,6 +89,22 @@ So `minute − day_end` (cái giá của việc chấm sớm) và `minute − tx
 
 G3 không phải cách mà R2 chọn trên ngày 6–8. Cách đó (`cap_memory`, mức 1) không đạt trên ngày 9–10. G3 là cách tìm được nhiều vụ nhất trên cả năm ngày của HI-Small, nên trên HI-Small nó chỉ là quan sát và LI-Small mới là phép thử. Nếu lượt chạy gặp lỗi kỹ thuật thì chỉ sửa lỗi, không đổi cấu hình, và ghi lại trong báo cáo.
 
+**Kết quả R6** (chạy tối 31/12/2026, sau khi khóa; bảng trên giữ nguyên như lúc khóa):
+
+| | Số vụ trên LI-Small | Hiệu [KTC 95%] | Đứng vững |
+|---|---:|---|---|
+| G1 | 57,6 so với 26,4 | +31,2 [+23,2 đến +39,6] | có |
+| G2 | 57,6 so với 62,0 | −4,4 [−11,0 đến +1,6], tức −7,1% | không |
+| G3 | 58,6 so với 57,6 | +1,0 [−0,2 đến +2,2], tức +1,7% | không |
+| G4 | `NONE`: 7,4 so với 7,6 | −0,2 [−0,6 đến 0,0] | có |
+| G5 | `gnn` 51,0 và `blend` 56,0 so với 57,6 | −6,6 [−14,4 đến +1,2] và −1,6 [−7,4 đến +3,4] | có |
+| G6 | 56,0 so với 50,2 | +5,8 [+1,2 đến +10,4], tức +11,6% | chỉ theo chữ |
+| G7 | 41,4 so với 57,6 | −16,2 [−22,8 đến −10,6], tức −28,1% | không |
+
+G6 đạt điều kiện chỉ vì số `NONE` tìm được giảm từ 10,0 xuống 7,6. Về số vụ, kết quả đảo chiều so với HI-Small, nên không được coi là đã xác nhận.
+
+Lần bấm chạy đầu dừng ở "Unknown stage: final" vì máy Colab còn giữ code cũ. Nó dừng trước khi tải LI-Small. Chỉ sửa lệnh checkout trong notebook, cấu hình không đổi.
+
 Bộ HI-Medium (32 triệu giao dịch) không dùng nữa: không đủ RAM cho cách xử lý hiện tại, và mười ngày của HI-Small đủ cho các câu hỏi trên.
 
 **File điểm.** Mỗi lượt chạy là `data/predictions/research/<tên>.parquet`: `tx_id`, `time_step`, rồi mỗi seed một cột `seed_<số>`, chỉ gồm các ngày chấm, cùng thứ tự với `transactions.parquet`. Mọi phần sau đọc và ghi theo dạng này.

@@ -51,6 +51,29 @@ Trên Elliptic, XGBoost bắt được khoảng 756 trong 914 giao dịch bất 
 
 ![AP của bốn mô hình trên Elliptic theo thời gian, cùng rơi xuống gần 0 tại bước 43.](docs/figures/drift.png)
 
+## Nghiên cứu tiếp: mỗi ngày chỉ xem được 100 giao dịch
+
+Trong thực tế, câu hỏi của đội điều tra là: **với 100 lượt xem mỗi ngày, tìm ra được bao nhiêu vụ rửa tiền?** Để trả lời, dự án phát lại dữ liệu theo từng phút, như lúc vận hành thật, rồi đếm số vụ tìm được trong 5 ngày.
+
+Mọi thử nghiệm được làm trên bộ HI-Small trước. Sau đó, các kết luận và điều kiện chấm được khóa lại, rồi mới mở bộ **LI-Small** đúng một lần để kiểm tra.
+
+| Câu hỏi | HI-Small<br>276 vụ | LI-Small<br>84 vụ | Kết luận |
+|---|:---:|:---:|---|
+| Biết lịch sử của tài khoản có giúp không? | **148** so với 74 | **58** so với 26 | **Có, hơn hẳn trên cả hai bộ** |
+| Thay XGBoost bằng GNN có hơn không? | 134 so với 148 | 51 so với 58 | Không, với cấu hình GNN đã thử |
+| Chấm ngay khi giao dịch đến có thua chờ tới cuối ngày không? | 148 so với 148 | 58 so với 62 | Chưa rõ, có thể mất một ít |
+| Cập nhật mô hình mỗi ngày có hơn giữ nguyên không? | 149 so với 162 | 56 so với 50 | Hai bộ trả lời ngược nhau |
+| Bỏ thông tin hình thức thanh toán có sao không? | 146 so với 148 | 41 so với 58 | Tùy bộ: LI-Small mất 28% số vụ |
+
+**Hai điều rút ra:**
+
+- **Kết luận từ một bộ dữ liệu dễ sai.** Trong bảy kết luận từ HI-Small, ba cái không đạt điều kiện trên LI-Small và một cái đảo chiều. Nếu không giữ riêng một bộ để kiểm tra, dự án đã báo cáo sai.
+- **Điểm AP cao hơn chưa chắc tìm được nhiều vụ hơn.** Khi ghép GNN với XGBoost, AP tăng trên cả hai bộ nhưng số vụ không tăng. Mô hình ghép mở nhiều giao dịch hơn của cùng một vụ.
+
+![Chênh lệch số vụ của từng phép so trên hai bộ dữ liệu, kèm khoảng tin cậy.](docs/figures/research_final.png)
+
+Cách làm, các thử nghiệm không thành công và nguồn của từng con số nằm trong [báo cáo nghiên cứu](docs/research.md).
+
 ## Dashboard và API
 
 Mỗi cảnh báo mở ra được mạng lưới dòng tiền xung quanh. Trong ví dụ này, 38 giao dịch cùng dồn về một điểm, và mô hình cảnh báo 18 giao dịch trong số đó.
@@ -59,6 +82,7 @@ Mỗi cảnh báo mở ra được mạng lưới dòng tiền xung quanh. Trong
 
 - **Dashboard (Streamlit):** xem cảnh báo theo thời gian, so sánh mô hình và theo dõi mô hình xuống cấp.
 - **API (FastAPI):** trả về điểm rủi ro, danh sách cảnh báo và mạng lưới quanh một giao dịch.
+- **Điều tra giao dịch mới:** API nhận từng giao dịch theo kiểu dữ liệu IBM AML, chấm điểm ngay và nêu lý do. Trên dashboard, người điều tra mở từng giao dịch, xem lý do rồi ghi quyết định. Phần này cần bật riêng, xem bước 5 bên dưới.
 
 ## Cách chạy lại
 
@@ -126,6 +150,20 @@ docker compose up --build
 
 Mở [dashboard](http://127.0.0.1:8501) hoặc [tài liệu API](http://127.0.0.1:8000/docs).
 
+**5. Bật phần điều tra giao dịch mới (tùy chọn)**
+
+Phần này huấn luyện trên dữ liệu IBM AML nên cần nhiều RAM. Tắt Docker Compose trước, vì API dưới đây dùng cùng cổng 8000.
+
+```powershell
+& $py scripts/replay_prepare.py
+& $py scripts/build_live.py
+& $py scripts/check_live.py
+$env:FINGUARD_LIVE_DIR = 'data/live'
+& $py -m uvicorn finguard.api.app:app --port 8000
+```
+
+`check_live.py` gửi thử 3.000 giao dịch của ngày 10 và so điểm với cách chấm cả lô. Mở cửa sổ khác, chạy `& $py -m streamlit run dashboard/app.py`, rồi chọn trang **Điều tra giao dịch mới**.
+
 </details>
 
 ## Dựa trên nghiên cứu có sẵn
@@ -139,14 +177,15 @@ Dự án này kiểm chứng lại bằng một quy trình chung cho cả hai b�
 
 ## Hạn chế
 
-- **Chưa chấm được giao dịch mới.** Đặc trưng của Elliptic đã bị ẩn danh, nên API và dashboard chỉ phục vụ giao dịch có sẵn trong bộ này.
-- **Còn điểm mù.** Khoảng 39% giao dịch rửa tiền trong tập test IBM AML không theo kiểu mẫu nào, và mọi mô hình gần như bỏ sót nhóm này.
+- **Chỉ chấm được giao dịch mới theo kiểu IBM AML.** Đặc trưng của Elliptic đã bị ẩn danh, nên với bộ này, API và dashboard chỉ phục vụ giao dịch có sẵn.
+- **Còn điểm mù.** Khoảng 39% giao dịch rửa tiền trong tập test IBM AML không theo kiểu mẫu nào, và mọi mô hình gần như bỏ sót nhóm này. Một mô hình riêng cho nhóm này cũng đã được thử nhưng chưa giúp được.
 - **Chưa tinh chỉnh mô hình.** Mọi mô hình dùng tham số cố định, nên GNN thua XGBoost trong điều kiện thử nghiệm này, chưa phải trong mọi trường hợp.
 - **Dữ liệu chưa giống hẳn thực tế.** IBM AML là dữ liệu mô phỏng. Elliptic được bên phát hành chuẩn hóa trên cả giai đoạn test.
 
 ## Tìm hiểu thêm
 
 - [Báo cáo kỹ thuật](docs/report.md): phương pháp, bảng kết quả đầy đủ và nguồn của từng con số.
+- [Báo cáo nghiên cứu](docs/research.md): xếp hàng đợi điều tra khi mỗi ngày chỉ xem được một số ít giao dịch.
 - [Notebook phân tích](notebooks): dữ liệu, từng nhóm mô hình và kết quả trên tập test.
 - [Quá trình làm dự án](docs/tasks): yêu cầu và nghiệm thu từng giai đoạn.
 
