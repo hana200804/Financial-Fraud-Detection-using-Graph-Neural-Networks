@@ -24,23 +24,22 @@ CONFIG = "configs/research_final.yaml"
 WORKSPACE = "data/processed/final"
 
 
-def require_locked(root: Path) -> str:
+def require_locked(root: Path, config: str = CONFIG) -> str:
     """The dataset stays sealed until the final configuration is part of the git history."""
     def git(*args):
         return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
 
-    commit = git("log", "-1", "--format=%h at %cI", "--", CONFIG).stdout.strip()
+    commit = git("log", "-1", "--format=%h at %cI", "--", config).stdout.strip()
     if not commit or git("diff", "--quiet", "HEAD", "--", "configs", "scripts", "src").returncode:
-        raise SystemExit(f"{CONFIG} and the code must be committed before the sealed dataset is opened")
+        raise SystemExit(f"{config} and the code must be committed before the sealed dataset is opened")
     return commit
 
 
-def build_workspace(root: Path, final: dict) -> Path:
-    workspace = root / WORKSPACE
+def build_workspace(root: Path, final: dict, workspace: Path) -> Path:
     (workspace / "configs").mkdir(parents=True, exist_ok=True)
     (workspace / "reports").mkdir(exist_ok=True)
     shutil.copy(root / "configs/evaluation.yaml", workspace / "configs")
-    for name in ("ibm", "research"):
+    for name in [name for name in ("ibm", "research", "none") if name in final]:
         config = yaml.safe_load((root / f"configs/{name}.yaml").read_text(encoding="utf-8"))
         for section, value in final[name].items():
             # Lists and numbers replace the old ones. Everything not named stays as locked before.
@@ -51,25 +50,30 @@ def build_workspace(root: Path, final: dict) -> Path:
     return workspace
 
 
+def open_once(root: Path, config: str, directory: str, published: str) -> tuple[dict, Path]:
+    """Check the lock and return the final configuration with the workspace of the sealed dataset."""
+    lock = require_locked(root, config)
+    opened = root / directory / "locked.txt"
+    # An interrupted run may continue, but only under the configuration it started with.
+    if opened.exists() and opened.read_text(encoding="utf-8") != lock:
+        raise SystemExit("The sealed dataset was opened under another configuration")
+    if not opened.exists() and list((root / "reports").glob(published)):
+        raise SystemExit(
+            "The sealed dataset was already scored. It is opened only once. "
+            f"To check the published numbers, delete reports/{published} in your own copy first."
+        )
+    print(f"{config} locked in {lock}", flush=True)
+    final = yaml.safe_load((root / config).read_text(encoding="utf-8"))
+    workspace = build_workspace(root, final, root / directory)
+    opened.write_text(lock, encoding="utf-8")
+    return final, workspace
+
+
 def main(argv=None, root: Path = ROOT) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gnn", action="store_true", help="The slow GNN comparison, after the run without this flag")
     args = parser.parse_args(argv)
-
-    lock = require_locked(root)
-    opened = root / WORKSPACE / "locked.txt"
-    # An interrupted run may continue, but only under the configuration it started with.
-    if opened.exists() and opened.read_text(encoding="utf-8") != lock:
-        raise SystemExit("The sealed dataset was opened under another configuration")
-    if not opened.exists() and list((root / "reports").glob("research_final_*.csv")):
-        raise SystemExit(
-            "The sealed dataset was already scored. It is opened only once. "
-            "To check the published numbers, delete reports/research_final_*.csv in your own copy first."
-        )
-    print(f"{CONFIG} locked in {lock}", flush=True)
-    final = yaml.safe_load((root / CONFIG).read_text(encoding="utf-8"))
-    workspace = build_workspace(root, final)
-    opened.write_text(lock, encoding="utf-8")
+    final, workspace = open_once(root, CONFIG, WORKSPACE, "research_final_*.csv")
 
     if args.gnn:
         import research_gnn

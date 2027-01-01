@@ -1,0 +1,47 @@
+"""Run the locked NONE study once on the second sealed dataset, in a workspace of its own (N6)."""
+
+import shutil
+from pathlib import Path
+
+if __package__:
+    from . import (
+        none_anatomy, none_ceiling, none_evaluate, none_prepare, replay_prepare, research_policies, research_train,
+    )
+    from .research_final import open_once
+else:
+    import none_anatomy
+    import none_ceiling
+    import none_evaluate
+    import none_prepare
+    import replay_prepare
+    import research_policies
+    import research_train
+    from research_final import open_once
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main(root: Path = ROOT) -> None:
+    final, workspace = open_once(root, "configs/none_final.yaml", "data/processed/none_final", "none_final_*.csv")
+    data = workspace / "data/processed/ibm_replay"
+    if not (data / "minute.parquet").exists():
+        replay_prepare.prepare(root=workspace)
+    if not (data / "owner.parquet").exists():
+        none_prepare.prepare(root=workspace)
+    print("\n== anatomy", flush=True)
+    none_anatomy.main(root=workspace)
+    for run in final["none"]["runs"]:
+        if not (workspace / f"data/predictions/research/{run}.parquet").exists():
+            research_train.main(["--views", run], root=workspace)
+    for name, script in (("evaluate", none_evaluate), ("ceiling", none_ceiling)):
+        print(f"\n== {name}", flush=True)
+        script.main(root=workspace)
+    print("\n== cap", flush=True)
+    research_policies.main([], root=workspace)
+    for path in sorted((workspace / "reports").glob("*.csv")):
+        name = path.name.replace("research_r2_", "cap_").removeprefix("none_")
+        shutil.copy(path, root / "reports" / f"none_final_{name}")
+
+
+if __name__ == "__main__":
+    main()
