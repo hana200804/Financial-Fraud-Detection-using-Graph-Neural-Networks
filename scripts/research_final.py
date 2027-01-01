@@ -30,7 +30,7 @@ def require_locked(root: Path, config: str = CONFIG) -> str:
         return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
 
     commit = git("log", "-1", "--format=%h at %cI", "--", config).stdout.strip()
-    if not commit or git("diff", "--quiet", "HEAD", "--", "configs", "scripts", "src").returncode:
+    if not commit or git("status", "--porcelain", "--", "configs", "scripts", "src").stdout.strip():
         raise SystemExit(f"{config} and the code must be committed before the sealed dataset is opened")
     return commit
 

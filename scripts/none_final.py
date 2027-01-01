@@ -22,11 +22,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main(root: Path = ROOT) -> None:
+    if list((root / "reports").glob("none_final_*.csv")):
+        raise SystemExit("HI-Medium was already scored. It is opened only once.")
     final, workspace = open_once(root, "configs/none_final.yaml", "data/processed/none_final", "none_final_*.csv")
     data = workspace / "data/processed/ibm_replay"
-    if not (data / "minute.parquet").exists():
+    if not all((data / f"{name}.parquet").exists() for name in ("transactions", "tx", "minute")):
         replay_prepare.prepare(root=workspace)
-    if not (data / "owner.parquet").exists():
+    if not all((data / f"{name}.parquet").exists() for name in ("extra", "lifetime", "owner")):
         none_prepare.prepare(root=workspace)
     print("\n== anatomy", flush=True)
     none_anatomy.main(root=workspace)

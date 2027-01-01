@@ -44,8 +44,8 @@ def repository(tmp_path, monkeypatch):
         return run
 
     data = "data/processed/ibm_replay"
-    monkeypatch.setattr(none_final, "replay_prepare", SimpleNamespace(prepare=record("prepare", f"{data}/minute.parquet")))
-    monkeypatch.setattr(none_final, "none_prepare", SimpleNamespace(prepare=record("blocks", f"{data}/owner.parquet")))
+    monkeypatch.setattr(none_final, "replay_prepare", SimpleNamespace(prepare=record("prepare", *(f"{data}/{name}.parquet" for name in ("transactions", "tx", "minute")))))
+    monkeypatch.setattr(none_final, "none_prepare", SimpleNamespace(prepare=record("blocks", *(f"{data}/{name}.parquet" for name in ("extra", "lifetime", "owner")))))
     monkeypatch.setattr(none_final, "research_train", SimpleNamespace(main=record("train")))
     for name, output in (("anatomy", "none_kinds"), ("evaluate", "none_runs"), ("ceiling", "none_ceiling")):
         monkeypatch.setattr(none_final, f"none_{name}", SimpleNamespace(main=record(name, f"reports/{output}.csv")))
@@ -58,6 +58,17 @@ def test_hi_medium_stays_sealed_until_the_configuration_is_committed(repository)
     git("add", "configs/none.yaml", "src", "scripts")
     git("commit", "-q", "-m", "code only")
     with pytest.raises(SystemExit, match="none_final.yaml and the code must be committed"):
+        none_final.main(root=root)
+    assert steps == []
+
+
+def test_a_configuration_outside_git_never_opens_hi_medium(repository):
+    root, git, steps = repository
+    git("add", "-A")
+    git("commit", "-q", "-m", "lock")
+    git("rm", "-q", "--cached", "configs/none_final.yaml")
+    git("commit", "-q", "-m", "remove the lock")
+    with pytest.raises(SystemExit, match="must be committed"):
         none_final.main(root=root)
     assert steps == []
 
@@ -80,11 +91,19 @@ def test_hi_medium_is_scored_once_with_the_locked_settings(repository):
         "none_final_cap_policies.csv", "none_final_ceiling.csv", "none_final_kinds.csv", "none_final_runs.csv",
     ]
 
-    # An interrupted run continues without preparing the data again.
-    steps.clear()
-    none_final.main(root=root)
-    assert ("prepare",) not in steps and ("blocks",) not in steps
-
-    (root / "data/processed/none_final/locked.txt").unlink()  # A new machine that has the committed results
+    # Published once, never scored again, even on the machine that still has the workspace.
     with pytest.raises(SystemExit, match="only once"):
         none_final.main(root=root)
+
+
+def test_an_interrupted_run_continues_with_what_is_missing(repository):
+    root, git, steps = repository
+    git("add", "-A")
+    git("commit", "-q", "-m", "lock")
+    none_final.main(root=root)
+    for path in (root / "reports").glob("*.csv"):
+        path.unlink()
+    (root / "data/processed/none_final/data/processed/ibm_replay/lifetime.parquet").unlink()
+    steps.clear()
+    none_final.main(root=root)
+    assert ("prepare",) not in steps and ("blocks",) in steps
