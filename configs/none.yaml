@@ -8,7 +8,7 @@ big_payer: 1000
 ceiling: {seed: 42, folds: 5, trees: 200, max_depth: 6}
 
 # A model of its own inside each kind, next to the same model on shuffled labels.
-within: {seed: 42, folds: 5, trees: 100, max_depth: 4}
+within: {seed: 42, folds: 5, trees: 100, max_depth: 4, shuffles: 5}
 
 # Pairs are a - b, counted in NONE transactions. Only the secondary model is meant to find them.
 comparisons:
