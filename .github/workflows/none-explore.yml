@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [describe, minute, none, minute_cases, none_cases, cv, cv_account]
+        part: [owners]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,4 +26,4 @@ jobs:
       - run: pip install "torch==2.14.1" --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -c constraints.txt -e ".[dev]"
       - run: python scripts/replay_prepare.py
-      - run: python scripts/none_explore.py ${{ matrix.part }}
+      - run: python scripts/none_explore2.py
