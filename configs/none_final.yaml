@@ -1,0 +1,21 @@
+# N6: the only run on HI-Medium. Locked before the dataset is downloaded.
+# Hypotheses and what counts as holding up: docs/tasks/none/README.md.
+# Sections below replace the same keys of ibm.yaml, research.yaml and none.yaml. The rest stays as in HI-Small.
+ibm:
+  dataset: HI-Medium
+  expected: null  # Nobody has counted its rows yet
+
+research:
+  # On LI-Small one transaction per account reached more attempts at 20 and 50 reviews, not at 100.
+  policies: {names: [cap], per_group: [1]}
+
+none:
+  # owner alone and minute_both answered nothing that the runs below do not, and every run takes hours here.
+  runs: [minute, minute_life, none, none_life, none_both]
+  within: {shuffles: 2}
+  comparisons:
+    - {a: none_life, b: none}
+    - {a: none_both, b: none}
+  attempts:
+    - {a: minute_life, b: minute}
+  blindspot: {shares: [0.05]}  # Selected by N5

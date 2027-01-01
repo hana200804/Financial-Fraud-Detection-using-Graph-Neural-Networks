@@ -13,9 +13,11 @@ from finguard.evaluation.queue import review_rank
 if __package__:
     from .none_anatomy import transaction_kinds
     from .research_blindspot import _load_scores, compare_none_queues, split_budget
+    from .research_new_attempts import count_new
 else:
     from none_anatomy import transaction_kinds
     from research_blindspot import _load_scores, compare_none_queues, split_budget
+    from research_new_attempts import count_new
 
 ROOT = Path(__file__).resolve().parents[1]
 KEYS = ["tx_id", "time_step"]
@@ -86,13 +88,21 @@ def main(root: Path = ROOT) -> None:
         for pair in options["comparisons"] for kind in ("all", "one_off", "big_payer", "other") for k in ks
         for rows in [kinds.eq(kind) if kind != "all" else kinds.notna()]
     ]).drop(columns=["attempts_a", "attempts_b"])
+    # Here the attempts are the question, counted with and without those that began before the scored days.
+    every_day = pd.read_parquet(root / config["replay"]["processed_dir"] / "transactions.parquet", columns=[*KEYS, "attempt"])
+    pairs = [(pair["a"], pair["b"]) for pair in options["attempts"]]
+    compared = {run: scores[run] for pair in pairs for run in pair}
+    days = config["folds"]["score_days"]
+    attempts = pd.concat([count_new(every_day, compared, days, k, config["bootstrap"], pairs) for k in ks])
     reports = root / "reports"
     reports.mkdir(exist_ok=True)
     runs.to_csv(reports / "none_runs.csv", index=False)
     comparisons.to_csv(reports / "none_comparisons.csv", index=False)
+    attempts.to_csv(reports / "none_attempts.csv", index=False)
     table = runs.loc[runs["period"].eq("all")].groupby(["run", "k"], sort=False).mean(numeric_only=True).drop(columns="seed")
     print(table.round(4).to_string())
     print(comparisons.round(3).to_string(index=False))
+    print(attempts.round(3).to_string(index=False))
     split_budget(root, config, options["blindspot"], "none_split")
 
 

@@ -18,6 +18,12 @@ comparisons:
   - {a: none_owner, b: none}
   - {a: none_both, b: none}
 
+# Added after the eight runs: with lifetime the main model reached more attempts, which nobody had asked about.
+# Exploratory on HI-Small, so only HI-Medium can confirm it.
+attempts:
+  - {a: minute_life, b: minute}
+  - {a: minute_both, b: minute}
+
 # The R3 split again, with a secondary model that sees the two new blocks.
 blindspot:
   primary: minute
