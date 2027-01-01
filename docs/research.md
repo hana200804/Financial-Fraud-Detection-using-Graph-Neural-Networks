@@ -259,5 +259,5 @@ Trong ngoặc là KTC 95% của hiệu số vụ. Hướng của các kết lu�
 **Điều chưa biết.** Kết quả trên hai bộ mô phỏng chưa cho biết hàng đợi sẽ hoạt động ra sao với dữ liệu ngân hàng thật, điều tra viên có dựng được cả vụ sau lượt mở hay mức ngân sách tương đối có giải thích sự đảo chiều khi cập nhật mô hình.
 
 - Giữ XGBoost có lịch sử từng phút làm đối chứng và kiểm tra cách cập nhật nhãn ở nhiều mức ngân sách, đo đồng thời số vụ và số giao dịch `NONE`.
-- Phân tích các giao dịch `NONE` bị bỏ sót trước khi thử mô hình phụ khác. Chọn tỷ lệ lượt mở trên tập phát triển rồi xác nhận trên tập giữ kín.
+- Phân tích các giao dịch `NONE` bị bỏ sót trước khi thử mô hình phụ khác. Chọn tỷ lệ lượt mở trên tập phát triển rồi xác nhận trên tập giữ kín. Việc này đã làm sau đó, kèm phép thử lại trần theo tài khoản trên HI-Medium. [Báo cáo về nhóm `NONE`](none.md)
 - Kiểm chứng trên dữ liệu ngân hàng độc lập có nhãn vụ và đo xem điều tra viên dựng lại được bao nhiêu vụ.

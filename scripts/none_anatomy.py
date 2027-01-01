@@ -293,6 +293,20 @@ def trail_table(
     return pd.DataFrame(records, columns=["trail", "group", "rows", "with_trail", "share"])
 
 
+def trail_by_kind(
+    tx: pd.DataFrame, extra: pd.DataFrame, scored: np.ndarray, kind: pd.Series, group: pd.Series
+) -> pd.DataFrame:
+    """trail_table within each kind. A payer that received dirty money once marks all its later rows."""
+    parts = []
+    for name in KINDS:
+        in_kind = kind.to_numpy() == name
+        rows = np.zeros(len(tx), dtype=bool)
+        rows[np.flatnonzero(scored)[in_kind]] = True
+        parts.append(trail_table(tx, extra, rows, group[in_kind]).assign(kind=name))
+    table = pd.concat(parts, ignore_index=True)
+    return table[["kind", *table.columns.drop("kind")]]
+
+
 def main(root: Path = ROOT) -> None:
     root = Path(root)
     research = yaml.safe_load((root / "configs/research.yaml").read_text(encoding="utf-8"))
@@ -324,6 +338,7 @@ def main(root: Path = ROOT) -> None:
             scored_kind, scored_group, scored_src, extra.loc[scored, "from_kind"].to_numpy()
         ),
         "none_trail": trail_table(tx, extra, scored, scored_group),
+        "none_trail_kinds": trail_by_kind(tx, extra, scored, scored_kind, scored_group),
     }
     lottery = lottery_test(tables["none_big_payers"], min_rows=LOTTERY_MIN_ROWS)
 

@@ -76,6 +76,25 @@ Khoảng một phần ba số vụ đã bắt đầu từ trước 5 ngày này.
 
 Cách làm, các thử nghiệm không thành công và nguồn của từng con số nằm trong [báo cáo nghiên cứu](docs/research.md).
 
+## Nghiên cứu tiếp: vì sao nhiều khoản rửa tiền bị bỏ sót?
+
+Nhiều khoản rửa tiền không thuộc vụ nào: tiền bẩn được đem trả lương hoặc mua hàng, trông như mọi giao dịch bình thường. Các mô hình ở trên gần như bỏ sót hết. Dự án tìm nguyên nhân trên HI-Small và khóa lại bảy kết luận. Sau đó mới mở bộ **HI-Medium**, mỗi ngày nhiều giao dịch gấp 4 lần, đúng một lần để kiểm tra. **Cả bảy kết luận đều đạt**, dù có cái lợi ích rất nhỏ.
+
+| Loại giao dịch bị sót | Chiếm | Vì sao bị sót |
+|---|:---:|---|
+| Từ tài khoản chi trả rất nhiều khoản | 33,6% | **Không phân biệt được với thông tin hiện có.** Khoản nào cũng có ít nhất một khoản sạch y hệt: cùng người gửi, người nhận, số tiền và hình thức. |
+| Chuyển khoản ACH một lần, cho người chưa từng giao dịch và với số tiền chưa từng trả | 52,8% | **Thiếu thông tin.** Mô hình học riêng cho các khoản bị sót tìm được gấp đôi khi nhớ lâu hơn 3 ngày, nhưng mới là 20 trong 2.051 khoản. |
+| Còn lại | 13,6% | **Quá hiếm.** Khoảng 15.000 giao dịch mới có một. |
+
+*Số trên HI-Medium, với 100 lượt xem mỗi ngày trong 5 ngày. ACH là hình thức chuyển khoản giữa các ngân hàng ở Mỹ.*
+
+**Hai điều rút ra:**
+
+- **Đổi mô hình chưa phải việc nên làm trước.** Một mô hình được học cả đáp án của phần lớn giao dịch trong chính 5 ngày đó cũng chỉ tìm được 30 trong 3.888 khoản, gần như bằng mức trung bình 29 khoản khi chỉ học từ quá khứ. Cái thiếu là thông tin, ví dụ nguồn gốc của số tiền.
+- **Khi ít lượt xem, mỗi tài khoản chỉ nên xem một giao dịch mỗi ngày.** Với 100 lượt, quy tắc đơn giản này giúp tìm được 334 vụ thay vì 271 trên HI-Medium, và 174 thay vì 148 trên HI-Small. Khi có nhiều lượt xem so với số vụ thì nó hết tác dụng: trên HI-Small là từ 200 lượt, trên LI-Small (chỉ có 84 vụ) là từ 100 lượt.
+
+Chi tiết nằm trong [báo cáo về các khoản bị bỏ sót](docs/none.md).
+
 ## Dashboard và API
 
 Mỗi cảnh báo mở ra được mạng lưới dòng tiền xung quanh. Trong ví dụ này, 38 giao dịch cùng dồn về một điểm, và mô hình cảnh báo 18 giao dịch trong số đó.
@@ -181,7 +200,7 @@ Dự án này kiểm chứng lại bằng một quy trình chung cho cả hai b�
 ## Hạn chế
 
 - **Chỉ chấm được giao dịch mới theo kiểu IBM AML.** Đặc trưng của Elliptic đã bị ẩn danh, nên với bộ này, API và dashboard chỉ phục vụ giao dịch có sẵn.
-- **Còn điểm mù.** Khoảng 39% giao dịch rửa tiền trong tập test IBM AML không theo kiểu mẫu nào, và mọi mô hình gần như bỏ sót nhóm này. Một mô hình riêng cho nhóm này cũng đã được thử nhưng chưa giúp được.
+- **Còn điểm mù.** Khoảng 39% giao dịch rửa tiền trong tập test IBM AML không theo kiểu mẫu nào, và mọi mô hình gần như bỏ sót nhóm này. Mô hình riêng có trí nhớ dài tìm được nhiều hơn, nhưng vẫn sót phần lớn. [Vì sao](docs/none.md)
 - **Chưa tinh chỉnh mô hình.** Mọi mô hình dùng tham số cố định, nên GNN thua XGBoost trong điều kiện thử nghiệm này, chưa phải trong mọi trường hợp.
 - **Dữ liệu chưa giống hẳn thực tế.** IBM AML là dữ liệu mô phỏng. Elliptic được bên phát hành chuẩn hóa trên cả giai đoạn test.
 
@@ -189,6 +208,7 @@ Dự án này kiểm chứng lại bằng một quy trình chung cho cả hai b�
 
 - [Báo cáo kỹ thuật](docs/report.md): phương pháp, bảng kết quả đầy đủ và nguồn của từng con số.
 - [Báo cáo nghiên cứu](docs/research.md): xếp hàng đợi điều tra khi mỗi ngày chỉ xem được một số ít giao dịch.
+- [Báo cáo về các khoản bị bỏ sót](docs/none.md): vì sao nhiều giao dịch rửa tiền không mô hình nào tìm ra.
 - [Notebook phân tích](notebooks): dữ liệu, từng nhóm mô hình và kết quả trên tập test.
 - [Quá trình làm dự án](docs/tasks): yêu cầu và nghiệm thu từng giai đoạn.
 

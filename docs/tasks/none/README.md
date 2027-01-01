@@ -90,6 +90,28 @@ HI-Medium có 32 triệu giao dịch trong 16 ngày theo bài gốc, tức mỗi
 - Kiểm định chi bình phương trên 15 người trả lớn của HI-Small cho p = 0,036, tức tỷ lệ giữa họ có thể không bằng nhau tuyệt đối. M1 vì vậy hỏi điều có ích hơn: có mô hình nào tách được hay không.
 - Nếu lượt chạy gặp lỗi kỹ thuật thì chỉ sửa lỗi, không đổi cấu hình, và ghi lại trong báo cáo.
 
+**Kết quả N6** (thêm ngày 02/01/2027, sau lượt chạy duy nhất trên HI-Medium; bảng giả thuyết phía trên giữ nguyên). Ngày 6–10 có 9,24 triệu giao dịch, trong đó 3.888 khoản `NONE` và 1.431 vụ. M3–M7 là trung bình năm seed. M1 và M2 chỉ dùng một seed (42), chia 5 phần.
+
+| | Số trên HI-Medium | Đứng vững |
+|---|---|---|
+| M1 | AUC 0,502 (nhãn xáo trộn 0,499 và 0,494). Cả 1.307 khoản có bản sao hợp lệ | có |
+| M2 | AP của mô hình trần `none_both` là 0,048 (chỉ học từ ngày trước: 0,045) | có |
+| M3 | 31,0 so với 17,0, hiệu +14,0 [+6,2 đến +21,4] | có |
+| M4 | 29,2 so với 17,0, hiệu +12,2 [+4,2 đến +20,4] | có |
+| M5 | `NONE` 1,8 so với 0,2, hiệu +1,6 [+0,6 đến +3,0]. Số vụ 260,4 so với 270,8, tức −3,8% | có |
+| M6 | K = 500: 892,0 so với 828,6 vụ, hiệu +63,4 [+38,6 đến +86,0], tức +7,7%. `NONE`: 0,8 so với 1,4 | có |
+| M7 | K = 20: 80,2 so với 71,0, +13,0% [+3,2 đến +15,6]. K = 50: 181,2 so với 163,0, +11,2% [+9,2 đến +27,8]. K = 100: 333,8 so với 270,8, +23,3% [+48,2 đến +78,2]. `NONE`: 0,2 so với 0,2 ở cả ba mức | có |
+
+Khoảng trong ngoặc vuông là KTC 95% của hiệu, tính bằng số giao dịch `NONE` hoặc số vụ.
+
+Ba điều cần đọc kèm:
+
+- **M5 đạt quy tắc nhưng lợi ích rất nhỏ:** thêm 1,6 khoản `NONE` trên tổng 3.888, đổi lấy khoảng 10 vụ bị mất.
+- **M6 yếu hơn khi chỉ đếm vụ mới.** Với các vụ bắt đầu từ ngày 6, K = 500 tăng 4,7% [+2,0 đến +40,2 vụ], tức dưới mức 5%. Ở K = 100, mức tăng chung là 7,2% nhưng cận dưới là −0,8. Ở K = 20, 50 và 100, `minute_life` còn mở được **ít** vụ hơn ngay trong ngày vụ bắt đầu. Cột `better` trong `none_final_attempts.csv` là `False` vì nó tính cả điều kiện `NONE` mà M6 đã bỏ từ trước.
+- **Dấu vết tiền bẩn (N3) đổi hẳn số:** 22,9% khoản `NONE` có người gửi từng nhận tiền bẩn, so với 2,0% trên HI-Small. N3 không có giả thuyết khóa trước. Sau khi thấy số này, dấu vết được đếm lại theo từng loại (`trail_by_kind`, các file `*_trail_kinds.csv`). Gần hết phần tăng nằm ở các tài khoản trả lớn: chúng nhận tiền bẩn một lần là mọi khoản trả sau đó đều "có dấu vết", sạch hay bẩn như nhau (62,4% và 61,8%). Với khoản ACH một lần, hai bộ gần như trùng nhau (3,2% và 3,7%).
+
+Lượt chạy mất khoảng 4,6 giờ trên Colab T4 High-RAM, đỉnh RAM 28,7 GB, không gặp lỗi kỹ thuật, cấu hình đúng bản khóa ở commit `9c14087`. HI-Medium từ nay đã dùng hết.
+
 ## Hợp đồng dữ liệu
 
 `scripts/none_prepare.py` chạy sau `replay_prepare.py` và ghi ba file vào `replay.processed_dir`. Cả ba có `tx_id`, `time_step` ở đầu, cùng dòng và cùng thứ tự với `transactions.parquet`.
@@ -130,8 +152,9 @@ HI-Medium có 32 triệu giao dịch trong 16 ngày theo bài gốc, tức mỗi
 | 2 | Giải phẫu nhóm `NONE` (N1, N3, bản sao) | `none-anatomy` | Gemini | [gemini-anatomy.md](gemini-anatomy.md) |
 | 2 | Mức trần, so sánh, chia lượt mở (N2, N4, N5) | `none-evaluate` | Claude | (file này) |
 | 3 | Chạy trên Colab, khóa và mở HI-Medium (N6) | `none-final` | Claude | (file này) |
-| 4 | Hình | `none-figures` | Gemini | viết sau khi có số liệu |
-| 4 | Báo cáo | `none-report` | Codex | viết sau khi có số liệu |
+| 4 | Hình | `none-figures` | Gemini | [gemini-figures.md](gemini-figures.md) |
+| 4 | Báo cáo | `none-report` | Codex | [codex-report.md](codex-report.md) |
+| 5 | Rà soát cả nghiên cứu | `none-report` | Gemini | [gemini-review.md](gemini-review.md) |
 
 Ba phần của đợt 2 chạy song song vì chỉ nói chuyện với nhau qua hợp đồng dữ liệu ở trên.
 
