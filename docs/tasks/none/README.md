@@ -110,6 +110,12 @@ Ba điều cần đọc kèm:
 - **M6 yếu hơn khi chỉ đếm vụ mới.** Với các vụ bắt đầu từ ngày 6, K = 500 tăng 4,7% [+2,0 đến +40,2 vụ], tức dưới mức 5%. Ở K = 100, mức tăng chung là 7,2% nhưng cận dưới là −0,8. Ở K = 20, 50 và 100, `minute_life` còn mở được **ít** vụ hơn ngay trong ngày vụ bắt đầu. Cột `better` trong `none_final_attempts.csv` là `False` vì nó tính cả điều kiện `NONE` mà M6 đã bỏ từ trước.
 - **Dấu vết tiền bẩn (N3) đổi hẳn số:** 22,9% khoản `NONE` có người gửi từng nhận tiền bẩn, so với 2,0% trên HI-Small. N3 không có giả thuyết khóa trước. Sau khi thấy số này, dấu vết được đếm lại theo từng loại (`trail_by_kind`, các file `*_trail_kinds.csv`). Gần hết phần tăng nằm ở các tài khoản trả lớn: chúng nhận tiền bẩn một lần là mọi khoản trả sau đó đều "có dấu vết", sạch hay bẩn như nhau (62,4% và 61,8%). Với khoản ACH một lần, hai bộ gần như trùng nhau (3,2% và 3,7%).
 
+**Thêm sau lượt soát thứ hai (02/01/2027).** Không giả thuyết nào đổi kết quả.
+
+- `minute_life` chạm trần 1.000 cây mà chưa tự dừng ở 20 trong 25 lần học trên HI-Medium, còn `minute` là 3 trong 25. M6 vì vậy so hai mô hình có thể chưa học xong như nhau (`none_final_trees.csv`, lấy từ log).
+- Mô hình trần của M2 luôn dùng 200 cây, còn mô hình chỉ học từ ngày trước tự dừng. Phần chênh giữa hai bên không chỉ do nhãn cùng kỳ.
+- Cách tính khoảng tin cậy từng cộng số lẻ nên biến cận dưới 0 thành một số dương rất nhỏ. Sau khi sửa, một ô đạt/không đạt đổi từ đạt sang không đạt: `none_both` so với `none`, nhóm `other`, K = 200 trên HI-Small. Ô này không thuộc M1–M7.
+
 Lượt chạy mất khoảng 4,6 giờ trên Colab T4 High-RAM, đỉnh RAM 28,7 GB, không gặp lỗi kỹ thuật, cấu hình đúng bản khóa ở commit `9c14087`. HI-Medium từ nay đã dùng hết.
 
 ## Hợp đồng dữ liệu
@@ -155,6 +161,9 @@ Lượt chạy mất khoảng 4,6 giờ trên Colab T4 High-RAM, đỉnh RAM 28,
 | 4 | Hình | `none-figures` | Gemini | [gemini-figures.md](gemini-figures.md) |
 | 4 | Báo cáo | `none-report` | Codex | [codex-report.md](codex-report.md) |
 | 5 | Rà soát cả nghiên cứu | `none-report` | Gemini | [gemini-review.md](gemini-review.md) |
+| 6 | Soát lại code của Gemini và Claude | `none-review` | Codex | [codex-review-2.md](codex-review-2.md) |
+| 6 | Soát lại đặc trưng, test và kết luận | `none-review` | Gemini | [gemini-review-2.md](gemini-review-2.md) |
+| 6 | Soát phần thống kê và sửa các điểm tìm được | `none-fixes` | Claude | (file này) |
 
 Ba phần của đợt 2 chạy song song vì chỉ nói chuyện với nhau qua hợp đồng dữ liệu ở trên.
 

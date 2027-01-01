@@ -36,6 +36,19 @@ def test_compare_queues_applies_the_three_locked_conditions():
         compare_queues(_hits(3, total=5), _hits(3, total=6), 0, 0, **options)
 
 
+def test_compare_queues_has_no_rounding_noise_at_the_two_thresholds():
+    def over_five_seeds(hits):  # How many of the five seeds open each attempt
+        return pd.DataFrame({seed: [seed < count for count in hits] for seed in range(5)})
+
+    options = {"samples": 1000, "seed": 42}
+    a, b = over_five_seeds([5, 5, 5, 4, 1, 0, 0]), over_five_seeds([0, 0, 0, 1, 3, 1, 0])
+    touching = compare_queues(a, b, 0, 0, **options)
+    assert touching["low"] == 0 and not touching["better"]  # Means over seeds gave 2e-16 and "better"
+
+    five_percent = compare_queues(over_five_seeds([5] * 25 + [1]), over_five_seeds([5] * 24 + [0, 0]), 0, 0, **options)
+    assert five_percent["relative"] == 0.05
+
+
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
     (tmp_path / "configs").mkdir()

@@ -116,6 +116,8 @@ def test_packed_integer_keys_refuse_to_overflow():
         lifetime_features(minute, [0, 1], [2, 0], [0, 2], [1., 1.], [1., 1.], [0, 0])
     with pytest.raises(OverflowError, match="int64"):
         owner_features(minute, [2, 0], [0, 2], [11, 12, 13], [0, 0, 0])
+    with pytest.raises(OverflowError, match="Minute range"):
+        lifetime_features([-1, np.iinfo(np.int64).max], [0, 1], [0, 0], [0, 0], [1., 1.], [1., 1.], [0, 0])
 
 
 @pytest.fixture
@@ -129,7 +131,7 @@ def prepared_replay(tmp_path):
         "2022/09/01 09:00,1,0001,1,B,4,US Dollar,4,US Dollar,ACH,0",
         "2022/09/02 09:00,1,0001,1,B,8,US Dollar,8,US Dollar,Wire,0",
         "2022/09/03 09:00,1,B,1,0001,10,Euro,10,Euro,Wire,0",
-        "2022/09/06 09:00,1,0001,1,B,12,US Dollar,12,US Dollar,ACH,0",
+        "2022/09/06 09:30,1,0001,1,B,99,Euro,12,US Dollar,ACH,0",
     ]
     (raw / "HI-Small_Trans.csv").write_text("\n".join([header, *rows]) + "\n", encoding="utf-8")
     (raw / "HI-Small_Patterns.txt").write_text("", encoding="utf-8")
@@ -194,7 +196,11 @@ def test_prepare_downloads_accounts_only_and_writes_contract(prepared_replay, mo
         assert all(field.type == pa.float32() for field in list(table.schema)[2:])
 
     assert life["amount_rel"].to_pylist() == pytest.approx([4 / 6, 8 / 6, 1, 22 / 8, 2])
-    assert owner["from_owner_accounts"].to_pylist() == [0, 1, 1, 1, 1]
+    # The last row pays 30 minutes after the same account received. Each column depends on another input.
+    assert life["since_src_in"].to_pylist()[-1] == 30
+    assert life["src_out_ach_n"].to_pylist() == [0, 1, 0, 0, 1]
+    assert life["pair_n"].to_pylist() == [0, 1, 0, 0, 2]
+    assert owner["from_owner_accounts"].to_pylist() == [0, 1, 1, 1, 2]
     assert owner["same_owner"].to_pylist() == [0, 0, 0, 1, 0]
     assert owner["to_kind"].to_pylist() == [5, 5, 0, 0, 5]
     assert "Peak memory:" in capsys.readouterr().out

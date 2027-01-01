@@ -20,14 +20,15 @@ def compare_queues(
     """
     if not hits_a.index.equals(hits_b.index) or not hits_a.columns.equals(hits_b.columns):
         raise ValueError("Both queues need the same attempts and the same seeds")
-    total_a, total_b = hits_a.mean(axis=1).sum(), hits_b.mean(axis=1).sum()
-    gap = (hits_a.mean(axis=1) - hits_b.mean(axis=1)).to_numpy()
+    # Whole numbers until the end. Means over seeds can turn a bound of exactly 0 into a tiny positive one.
+    seeds, sum_a, sum_b = hits_a.shape[1], int(hits_a.to_numpy().sum()), int(hits_b.to_numpy().sum())
+    gap = (hits_a.sum(axis=1) - hits_b.sum(axis=1)).to_numpy()
     rng = np.random.default_rng(seed)
     draws = rng.integers(0, gap.size, size=(samples, gap.size))
-    low, high = np.quantile(gap[draws].sum(axis=1), [0.025, 0.975])
-    relative = (total_a - total_b) / total_b if total_b else (np.inf if total_a else 0.0)
+    low, high = np.quantile(gap[draws].sum(axis=1), [0.025, 0.975]) / seeds
+    relative = (sum_a - sum_b) / sum_b if sum_b else (np.inf if sum_a else 0.0)
     return {
-        "attempts_a": total_a, "attempts_b": total_b, "difference": total_a - total_b,
+        "attempts_a": sum_a / seeds, "attempts_b": sum_b / seeds, "difference": (sum_a - sum_b) / seeds,
         "low": low, "high": high, "relative": relative, "none_a": none_a, "none_b": none_b,
         "better": bool(relative >= 0.05 and low > 0 and none_a >= 0.95 * none_b),
     }
