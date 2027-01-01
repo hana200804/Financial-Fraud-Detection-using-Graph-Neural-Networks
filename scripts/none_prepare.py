@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -18,46 +17,13 @@ from finguard.ibm.data import download, load_transactions
 from finguard.replay.lifetime import OWNER_KINDS, lifetime_features, owner_features
 
 if __package__:
-    from .replay_prepare import DAY_ORIGIN, _write_features, peak_memory as replay_peak_memory
+    from .replay_prepare import DAY_ORIGIN, _write_features, peak_memory
 else:
-    from replay_prepare import DAY_ORIGIN, _write_features, peak_memory as replay_peak_memory
+    from replay_prepare import DAY_ORIGIN, _write_features, peak_memory
 
 ROOT = Path(__file__).resolve().parents[1]
 KEYS = ["tx_id", "time_step"]
 _BATCH_SIZE = 131_072
-
-
-def peak_memory() -> str:
-    if sys.platform != "win32":
-        return replay_peak_memory()
-
-    import ctypes
-    from ctypes import wintypes
-
-    class Counters(ctypes.Structure):
-        _fields_ = [
-            ("cb", wintypes.DWORD),
-            ("PageFaultCount", wintypes.DWORD),
-            ("PeakWorkingSetSize", ctypes.c_size_t),
-            ("WorkingSetSize", ctypes.c_size_t),
-            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-            ("PagefileUsage", ctypes.c_size_t),
-            ("PeakPagefileUsage", ctypes.c_size_t),
-        ]
-
-    kernel = ctypes.WinDLL("kernel32")
-    kernel.GetCurrentProcess.restype = wintypes.HANDLE
-    read_memory = ctypes.WinDLL("psapi", use_last_error=True).GetProcessMemoryInfo
-    read_memory.argtypes = (wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD)
-    read_memory.restype = wintypes.BOOL
-    counters = Counters()
-    counters.cb = ctypes.sizeof(counters)
-    if not read_memory(kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
-        raise ctypes.WinError(ctypes.get_last_error())
-    return f"{counters.PeakWorkingSetSize / 1024**2:.0f} MiB"
 
 
 def _check_replay_rows(path, tx):
