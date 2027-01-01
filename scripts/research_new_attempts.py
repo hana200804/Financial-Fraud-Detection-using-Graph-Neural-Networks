@@ -22,7 +22,9 @@ PAIRS = [
 ]
 
 
-def count_new(tx: pd.DataFrame, scores: dict[str, pd.DataFrame], days: list[int], k: int, bootstrap: dict) -> pd.DataFrame:
+def count_new(
+    tx: pd.DataFrame, scores: dict[str, pd.DataFrame], days: list[int], k: int, bootstrap: dict, pairs=PAIRS,
+) -> pd.DataFrame:
     """tx holds every day, scores only the scored days in the same order."""
     first_day = tx.groupby("attempt")["time_step"].transform("min")
     scored = tx["time_step"].isin(days)
@@ -50,7 +52,7 @@ def count_new(tx: pd.DataFrame, scores: dict[str, pd.DataFrame], days: list[int]
              pd.DataFrame({seed: attempt_hits(tx.loc[rows, "attempt"], mask[rows.to_numpy()]) for seed, mask in opened[run].items()})
              for run in (a, b)
          ), none[a], none[b], **bootstrap)}
-        for name, rows in kept.items() for a, b in PAIRS
+        for name, rows in kept.items() for a, b in pairs
     ])
 
 
