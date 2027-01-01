@@ -125,10 +125,6 @@ class LiveStore:
         self.lock = Lock()
         self.db = sqlite3.connect(directory / "events.sqlite", check_same_thread=False)
         self.db.executescript(SCHEMA)
-        existing_cols = {row[1] for row in self.db.execute("PRAGMA table_info(events)").fetchall()}
-        if "features" not in existing_cols:
-            with self.db:
-                self.db.execute("ALTER TABLE events ADD COLUMN features BLOB")
 
     def add_history(self, events: pd.DataFrame) -> None:
         """Load past transactions that give context but are not part of any queue."""
@@ -235,11 +231,7 @@ class LiveStore:
             ).fetchall()
             tx_payload = json.loads(body)
             columns = list(self.artifact["columns"])
-            if feature_blob is not None:
-                values = np.frombuffer(feature_blob, dtype=np.float32)
-                frame = pd.DataFrame([values], columns=columns)
-            else:
-                frame = self._features(NewTransaction.model_validate(tx_payload), minute, src, dst)[columns]
+            frame = pd.DataFrame([np.frombuffer(feature_blob, dtype=np.float32)], columns=columns)
 
         reasons = self._reasons(frame)
         related = [

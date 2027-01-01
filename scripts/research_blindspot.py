@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from finguard.evaluation.attempts import attempt_hits
+from finguard.evaluation.attempts import attempt_hits, compare_queues
 from finguard.evaluation.queue import review_rank
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,20 +63,6 @@ def _split_day(top_primary: np.ndarray, top_secondary: np.ndarray, k: int, share
     return np.concatenate((opened_primary, unopened[:n_secondary]))
 
 
-def allocate_reviews(period, tx_id, primary_score, secondary_score, k: int, share: float) -> np.ndarray:
-    """Boolean mask of transactions opened per period under the two-model budget split."""
-    periods = np.asarray(period)
-    rank_primary = review_rank(periods, tx_id, primary_score)
-    rank_secondary = review_rank(periods, tx_id, secondary_score)
-    days = [int(d) for d in np.unique(periods)]
-    top_primary = _top_indices_by_day(periods, rank_primary, days, int(k))
-    top_secondary = _top_indices_by_day(periods, rank_secondary, days, int(k))
-    reviewed = np.zeros(periods.shape[0], dtype=bool)
-    for day in days:
-        reviewed[_split_day(top_primary[day], top_secondary[day], int(k), float(share))] = True
-    return reviewed
-
-
 def select_share(shares_df: pd.DataFrame, candidate_shares: list[float], primary_k: int) -> float:
     """Pick the share on select_days at primary_k keeping >=95% of baseline attempts with max NONE."""
     candidates = sorted(float(s) for s in candidate_shares)
@@ -92,42 +78,16 @@ def select_share(shares_df: pd.DataFrame, candidate_shares: list[float], primary
 
 
 def compare_none_queues(
-    hits_a: pd.DataFrame,
-    hits_b: pd.DataFrame,
-    attempts_a: float,
-    attempts_b: float,
-    samples: int,
-    seed: int,
+    hits_a: pd.DataFrame, hits_b: pd.DataFrame, attempts_a: float, attempts_b: float, **bootstrap
 ) -> dict:
-    """Difference in NONE transactions reached (a - b), its 95% CI, and the R3 protocol verdict.
+    """The locked rule with its roles swapped: NONE has to rise and attempts may not drop.
 
     hits_* hold one row per NONE transaction and one column per seed. attempts_* are mean counts
     over seeds of distinct laundering attempts reached.
     """
-    if not hits_a.index.equals(hits_b.index) or not hits_a.columns.equals(hits_b.columns):
-        raise ValueError("Both queues need the same NONE transactions and the same seeds")
-    rate_a = hits_a.mean(axis=1)
-    rate_b = hits_b.mean(axis=1)
-    none_a, none_b = float(rate_a.sum()), float(rate_b.sum())
-    gap = (rate_a - rate_b).to_numpy(dtype=np.float64)
-    if gap.size == 0:
-        low, high = 0.0, 0.0
-    else:
-        rng = np.random.default_rng(seed)
-        draws = rng.integers(0, gap.size, size=(samples, gap.size))
-        low, high = (float(x) for x in np.quantile(gap[draws].sum(axis=1), [0.025, 0.975]))
-    relative = (none_a - none_b) / none_b if none_b else (np.inf if none_a else 0.0)
-    return {
-        "none_a": none_a,
-        "none_b": none_b,
-        "difference": none_a - none_b,
-        "low": low,
-        "high": high,
-        "relative": float(relative),
-        "attempts_a": float(attempts_a),
-        "attempts_b": float(attempts_b),
-        "better": bool(relative >= 0.05 and low > 0 and attempts_a >= 0.95 * attempts_b),
-    }
+    result = compare_queues(hits_a, hits_b, attempts_a, attempts_b, **bootstrap)
+    swapped = {"attempts_a": "none_a", "attempts_b": "none_b", "none_a": "attempts_a", "none_b": "attempts_b"}
+    return {swapped.get(name, name): value for name, value in result.items()}
 
 
 def _load_scores(path: Path, name: str, keys: pd.DataFrame) -> pd.DataFrame:
