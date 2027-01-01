@@ -48,3 +48,20 @@ Tiếng Việt có dấu, câu ngắn, từ thường ngày. Thuật ngữ tiế
 - Viết một đoạn Python ngắn (không lưu vào repo) để đối chiếu lại các số trong bảng với file CSV, báo đã đối chiếu bao nhiêu số.
 - Báo: số dòng, các số tự tính và công thức, chỗ nào số liệu không ủng hộ điều đề bài nói, điểm chưa chắc.
 - Commit trên nhánh `none-report`, không push. Không chạy huấn luyện, không tải dữ liệu.
+
+## Lượt 2
+
+Kết quả HI-Medium đã có: mục **Kết quả N6** trong `docs/tasks/none/README.md` và các file `reports/none_final_*.csv`. Cả bảy giả thuyết đạt điều kiện đã khóa. Vẫn chỉ sửa `docs/none.md`, tối đa 190 dòng. Claude đã rút bảng N4 còn 4 dòng, giữ nguyên như vậy.
+
+1. **Mở đầu.** Viết lại thành câu trả lời chung cho cả hai bộ, 4–5 câu, người chưa biết gì đọc hiểu ngay. Trả lời đúng ba vế của câu hỏi: mô hình kém, thiếu thông tin, hay không thể tìm. Khoảng một phần ba không tách được bằng các cột đang có; khoảng một nửa thì thiếu thông tin, thêm lịch sử dài giúp tìm gần gấp đôi nhưng vẫn rất ít; phần còn lại là quá hiếm. Mô hình học ngay trên những ngày nó chấm cũng chỉ nhỉnh hơn một chút, nên đổi mô hình không phải chỗ cần sửa trước.
+2. **Kiểm tra trên HI-Medium (N6).** Nói trước vì sao tin được: cấu hình khóa trước khi tải, chạy một lần, năm seed. Điền cột kết quả của M1–M7 bằng số và khoảng tin cậy. Sau bảng, nói thẳng các điểm yếu:
+   - M5 đạt nhưng chỉ thêm 1,6 khoản và mất khoảng 10 vụ.
+   - M6 chỉ tăng 4,7% khi đếm vụ bắt đầu từ ngày 6, và ở 20–100 lượt, `minute_life` mở được ít vụ hơn trong chính ngày vụ bắt đầu (`none_final_attempts.csv`, dòng `first_day`).
+   - Khi so số tìm được giữa hai bộ, nhắc rằng HI-Medium có gấp 4 lần giao dịch mỗi ngày. 500 lượt ở đó ứng với khoảng 125 lượt trên HI-Small: 4,2% so với 3,7% ở K = 100. Hãy tự tính lại hai số này từ `none_final_runs.csv` và `none_runs.csv` trước khi viết.
+3. **Dấu vết tiền bẩn (N3).** Viết lại mục này cho cả hai bộ. Số chung là 2,0% trên HI-Small và 22,9% trên HI-Medium. Giải thích bằng `none_trail_kinds.csv` và `none_final_trail_kinds.csv`: gần hết chênh lệch đến từ các tài khoản trả lớn, nơi khoản sạch và khoản bẩn có dấu vết như nhau. Ghi rõ phép đếm theo loại được thêm sau khi đã thấy số.
+4. **Mục "Phát hiện sau khi xem kết quả".** Thêm một câu dẫn sang M6, vì điều này đã được kiểm tra trên HI-Medium.
+5. **Hình.** Chèn `figures/none_kinds.png` vào mục ba loại giao dịch, `figures/none_lottery.png` vào đoạn tài khoản trả nhiều, `figures/none_found.png` vào mục N4. Mỗi hình có chữ thay thế và một câu nói nên nhìn vào đâu. Các hình nằm trên nhánh `none-figures`, Claude sẽ gộp sau.
+6. **Hạn chế.** Thêm: HI-Small và HI-Medium do cùng một bộ sinh dữ liệu và cùng tỷ lệ rửa tiền cao, nên đây là kiểm tra lặp lại, chưa phải kiểm tra trên dữ liệu thật. HI-Medium đã dùng hết.
+7. **Ngân hàng thật rút ra điều gì.** Cập nhật bằng M6 và M7. M7 là việc rẻ nhất có lợi rõ nhất: mỗi tài khoản tối đa một giao dịch mỗi ngày, tăng 11–23% số vụ ở 20–100 lượt.
+
+Khi xong: đối chiếu lại mọi số mới với CSV bằng một đoạn Python không lưu vào repo, commit trên `none-report`, không push, rồi báo số lượng đã đối chiếu và chỗ nào đề bài nói khác số liệu.
