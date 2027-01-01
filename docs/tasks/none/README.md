@@ -1,0 +1,124 @@
+# Nghiên cứu: vì sao giao dịch rửa tiền ngoài các vụ bị bỏ sót?
+
+**Câu hỏi chính:** khoảng một phần ba đến hai phần ba giao dịch rửa tiền không thuộc vụ nào trong tệp mô tả (gọi là `NONE`), và mọi mô hình của dự án gần như bỏ sót hết. Vì mô hình kém, vì thiếu thông tin, hay vì không thể tìm được?
+
+Phần này nối tiếp [nghiên cứu xếp hàng điều tra](../research/README.md). Mọi quy ước về chia ngày, xếp hàng, file điểm và khoảng tin cậy giữ nguyên. Số liệu đã công bố không đổi.
+
+## Nhóm `NONE` là gì
+
+Theo [bài gốc của bộ dữ liệu](https://arxiv.org/html/2306.16424v3) (mục 3.3, 3.4 và phụ lục, Bảng 8), đây là bước cuối của rửa tiền: tiền bẩn được tiêu dưới vỏ bọc bình thường, như trả lương hoặc mua hàng. Nhãn rửa tiền đi theo dòng tiền, nên một khoản trả lương bằng tiền bẩn cũng mang nhãn này.
+
+## Những gì đã thấy khi thăm dò
+
+Ngày 01/01/2027, Claude chạy thử trên HI-Small, seed 42, trước khi viết giao thức này. HI-Small đã mở từ v1 nên đây là bộ phát triển. Các số dưới đây tính trên ngày 6–10, có 960 giao dịch `NONE`.
+
+- **Có hai loại khác hẳn nhau.** 304 giao dịch nằm trong 15 tài khoản chi trả khổng lồ (trên 1.000 khoản mỗi tài khoản). 528 giao dịch là một khoản ACH một lần: người gửi chưa từng trả cho người nhận này và chưa từng trả đúng số tiền này.
+- **Loại thứ nhất giống xổ số.** Tỷ lệ bị gắn nhãn gần như bằng nhau ở cả 15 tài khoản, khoảng 0,14%. Mô hình học riêng cho nhóm này có AUC 0,47, còn học trên nhãn xáo trộn được 0,50.
+- **Loại thứ hai thiếu thông tin.** Thêm trí nhớ dài hơn 72 giờ và chủ tài khoản, mô hình phụ tìm được 34 thay vì 16 giao dịch `NONE` ở 100 lượt mỗi ngày, và 336 thay vì 111 ở 1.000 lượt.
+- **Lần theo các vụ đã biết không giúp nhiều.** Chỉ khoảng 2% giao dịch `NONE` có người gửi từng nhận tiền bẩn trước đó.
+
+Đây là một seed và một bộ dữ liệu. Phần dưới làm lại cho đúng cách, rồi kiểm tra trên một bộ chưa ai mở.
+
+## Câu hỏi
+
+| Mã | Câu hỏi |
+|---|---|
+| N1 | Nhóm `NONE` gồm những loại nào? |
+| N2 | Loại nào không thể tìm được, dù mô hình tốt đến đâu? |
+| N3 | Dấu vết tiền bẩn trước đó có tố cáo giao dịch này không? |
+| N4 | Trí nhớ dài và chủ tài khoản giúp tìm thêm bao nhiêu? |
+| N5 | Với thông tin mới, dành một phần lượt mở cho mô hình phụ có đáng không? |
+| N6 | Kết luận có đứng vững trên một bộ chưa ai mở không? |
+
+## Giao thức
+
+**Vai trò của dữ liệu**
+
+| Dữ liệu | Vai trò |
+|---|---|
+| IBM HI-Small, ngày 1–10 | Phát triển. N1–N5. |
+| IBM LI-Small | Đã dùng hết ở R6. Không dùng để chọn hay xác nhận gì nữa. |
+| **IBM HI-Medium** | **Niêm phong.** Không ai tải về, kể cả để xem thử, cho tới khi `configs/none_final.yaml` được commit. Chấm đúng một lần, cho N6. |
+
+**Loại giao dịch.** Mỗi giao dịch thuộc đúng một loại, chỉ dựa trên những gì biết ở phút chấm, không dựa vào nhãn:
+
+| Loại | Điều kiện, xét theo thứ tự |
+|---|---|
+| `big_payer` | Người gửi đã trả hơn 1.000 khoản kể từ ngày 1 (`src_out_n > big_payer`) |
+| `one_off` | Hình thức ACH, người gửi chưa từng trả cho người nhận này (`pair_n = 0`) và chưa từng trả đúng số tiền này (`src_same_n = 0`) |
+| `other` | Còn lại |
+
+**Hai khối đặc trưng mới.** Giống `minute`, chỉ dùng các giao dịch ở phút trước phút chấm.
+
+- `lifetime`: lịch sử của tài khoản từ ngày 1, không giới hạn 72 giờ.
+- `owner`: chủ tài khoản, từ tệp `HI-Small_accounts.csv`. Chủ được nhận ra trên mọi ngân hàng. Một ngân hàng thật chỉ biết chủ các tài khoản của mình, nên đây là tình huống thuận lợi.
+
+**Các lượt chạy.** Năm seed, cùng XGBoost và cách chia ngày như `minute`:
+
+| Lượt | Học từ | Đầu vào |
+|---|---|---|
+| `minute`, `none` | mọi nhãn; chỉ `NONE` | như cũ |
+| `minute_life`, `none_life` | như trên | thêm `lifetime` |
+| `minute_owner`, `none_owner` | như trên | thêm `owner` |
+| `minute_both`, `none_both` | như trên | thêm cả hai |
+
+**N2, mức trần.** Mô hình `ceiling` cố ý học và chấm trên cùng những ngày 6–10 (chia 5 phần ngẫu nhiên), nên nó biết nhiều hơn mô hình thật. Nếu cả nó cũng không tìm được thì lỗi nằm ở thông tin. Mô hình `within` học riêng trong từng loại, đặt cạnh chính nó học trên nhãn xáo trộn.
+
+**N4.** Số giao dịch `NONE` tìm được, theo từng loại, ở mọi `K`. Khoảng tin cậy lấy mẫu lại theo giao dịch `NONE`. Một lượt được gọi là tốt hơn khi số `NONE` tăng ít nhất 5% và cận dưới KTC 95% lớn hơn 0. Mô hình phụ không có nhiệm vụ tìm vụ, nên số vụ chỉ báo kèm.
+
+**N5.** Đúng quy tắc của R3: chọn tỷ lệ trên ngày 6–8, kết luận trên ngày 9–10, số `NONE` tăng ít nhất 5%, cận dưới KTC 95% lớn hơn 0, số vụ giảm không quá 5%.
+
+**N6.** Khóa trong `configs/none_final.yaml` sau khi có N1–N5 và trước khi tải HI-Medium.
+
+## Hợp đồng dữ liệu
+
+`scripts/none_prepare.py` chạy sau `replay_prepare.py` và ghi ba file vào `replay.processed_dir`. Cả ba có `tx_id`, `time_step` ở đầu, cùng dòng và cùng thứ tự với `transactions.parquet`.
+
+**`extra.parquet`** (để phân tích, không phải đầu vào của mô hình): `amount_paid` (float64), `payment_format`, `from_kind`, `to_kind` (chuỗi), `from_owner`, `to_owner` (int64).
+
+**`lifetime.parquet`** (float32). "Trước đó" là ở phút nhỏ hơn hẳn. Giao dịch tự chuyển (`src == dst`) chỉ được đếm trong các cột `self`.
+
+| Cột | Nghĩa |
+|---|---|
+| `amount_rel` | `amount_paid` chia cho trung vị của đồng tiền đó trong `amount_fit` (ngày 1–4). Đồng tiền không có trong các ngày đó thì chia cho trung vị chung. |
+| `src_out_n`, `src_in_n`, `dst_out_n`, `dst_in_n` | số khoản người gửi (người nhận) đã trả hoặc đã nhận trước đó |
+| `src_out_sum`, `src_in_sum`, `dst_out_sum`, `dst_in_sum` | tổng `amount_rel` của các khoản ấy |
+| `src_net` | `src_in_sum − src_out_sum` |
+| `src_self_n`, `src_self_sum`, `dst_self_n` | số khoản và tổng `amount_rel` tự chuyển |
+| `pair_n` | số khoản `src` đã trả cho `dst` |
+| `pair_same_n` | như trên, cùng `amount_paid` và cùng hình thức |
+| `src_same_n` | số khoản `src` đã trả đúng `amount_paid` này, cho bất kỳ ai |
+| `src_out_ach_n`, `dst_in_ach_n` | số khoản ACH người gửi đã trả, người nhận đã nhận |
+| `since_src_out`, `since_src_in` | số phút từ khoản trả (nhận) gần nhất của người gửi. Chưa có thì 14.400. |
+| `ratio_last_out`, `ratio_last_in` | `amount_rel` chia cho `amount_rel` của khoản gần nhất đó. Chưa có, hoặc khoản đó bằng 0, thì −1. Nhiều khoản cùng phút thì lấy `tx_id` lớn nhất. |
+
+**`owner.parquet`** (float32):
+
+| Cột | Nghĩa |
+|---|---|
+| `from_kind`, `to_kind` | loại chủ, mã 0–5 theo thứ tự `Corporation`, `Country`, `Direct`, `Individual`, `Partnership`, `Sole Proprietorship` |
+| `from_owner_accounts`, `to_owner_accounts` | số tài khoản của chủ **đã xuất hiện trước đó**, không lấy tổng trong tệp vì tệp có thể chứa tài khoản mở sau |
+| `same_owner` | hai bên cùng chủ |
+| `owner_out_n`, `owner_in_n` | số khoản mọi tài khoản của chủ bên gửi đã trả, đã nhận trước đó, bỏ các khoản tự chuyển |
+
+## Các phần và nhánh
+
+| Đợt | Phần | Nhánh | Người làm | Đề bài |
+|---|---|---|---|---|
+| 1 | Giao thức | `none-plan` | Claude | (file này) |
+| 2 | Hai khối đặc trưng và các lượt chạy mới | `none-features` | Codex | [codex-features.md](codex-features.md) |
+| 2 | Giải phẫu nhóm `NONE` (N1, N3, bản sao) | `none-anatomy` | Gemini | [gemini-anatomy.md](gemini-anatomy.md) |
+| 2 | Mức trần, so sánh, chia lượt mở (N2, N4, N5) | `none-evaluate` | Claude | (file này) |
+| 3 | Chạy trên Colab, khóa và mở HI-Medium (N6) | `none-final` | Claude | (file này) |
+| 4 | Hình | `none-figures` | Gemini | viết sau khi có số liệu |
+| 4 | Báo cáo | `none-report` | Codex | viết sau khi có số liệu |
+
+Ba phần của đợt 2 chạy song song vì chỉ nói chuyện với nhau qua hợp đồng dữ liệu ở trên.
+
+## Quy ước chung
+
+- Không sửa `configs/none.yaml` và `configs/research.yaml`. Muốn đổi thì hỏi Claude, trước khi chạy.
+- Không chạy dữ liệu thật hay huấn luyện trên máy người dùng. Claude chạy trên Colab hoặc GitHub Actions.
+- Windows chặn `xgboost.dll` trên máy này. Không tìm cách vượt qua.
+- Không tải HI-Medium, không tải LI-Small.
+- Commit trên nhánh của mình, không push. Claude duyệt, push và mở pull request.
