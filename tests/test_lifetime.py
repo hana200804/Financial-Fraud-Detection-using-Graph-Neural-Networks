@@ -151,11 +151,11 @@ def prepared_replay(tmp_path):
 
 _ACCOUNTS_CSV = (
     "Bank Name,Bank ID,Account Number,Entity ID,Entity Name\n"
-    "One,001,0001,77,Corporation #77\n"
-    "One,001,B,88,Sole Proprietorship #88\n"
-    "One,1,0001,99,Individual #99\n"
-    "Two,002,0001,77,Corporation #77\n"
-    "Two,2,FUTURE,77,Corporation #77\n"
+    "One,001,0001,80062E240,Corporation #77\n"
+    "One,001,B,8006AD5D0,Sole Proprietorship #88\n"
+    "One,1,0001,800737690,Individual #99\n"
+    "Two,002,0001,80062E240,Corporation #77\n"
+    "Two,2,FUTURE,80062E240,Corporation #77\n"
 )
 
 
@@ -180,7 +180,7 @@ def test_prepare_downloads_accounts_only_and_writes_contract(prepared_replay, mo
         ("payment_format", pa.string()), ("from_kind", pa.string()), ("to_kind", pa.string()),
         ("from_owner", pa.int64()), ("to_owner", pa.int64()),
     ])
-    assert extra["from_owner"].to_pylist() == [77, 77, 88, 77, 77]
+    assert extra["from_owner"].to_pylist() == [0, 0, 1, 0, 0]
     assert extra["to_kind"].to_pylist() == [
         "Sole Proprietorship", "Sole Proprietorship", "Corporation",
         "Corporation", "Sole Proprietorship",
@@ -200,9 +200,9 @@ def test_prepare_downloads_accounts_only_and_writes_contract(prepared_replay, mo
 
 
 @pytest.mark.parametrize(("accounts", "error"), [
-    (_ACCOUNTS_CSV.replace("Two,002,0001,77,Corporation #77\n", ""), "Missing owner"),
+    (_ACCOUNTS_CSV.replace("Two,002,0001,80062E240,Corporation #77\n", ""), "Missing owner"),
     (_ACCOUNTS_CSV.replace("Sole Proprietorship", "Unknown"), "Unknown owner kind"),
-    (_ACCOUNTS_CSV.replace(",B,88,", ",B,,"), "Missing owner"),
+    (_ACCOUNTS_CSV.replace(",B,8006AD5D0,", ",B,,"), "Missing owner"),
 ])
 def test_prepare_rejects_invalid_registry(prepared_replay, accounts, error):
     (prepared_replay / "raw/HI-Small_accounts.csv").write_text(accounts, encoding="utf-8")

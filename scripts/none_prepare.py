@@ -71,10 +71,7 @@ def _account_attributes(path, tx):
     matches = registry.index.get_indexer(lookup)
     if (matches < 0).any():
         raise ValueError(f"Missing owner for bank/account {lookup[np.flatnonzero(matches < 0)[0]]!r}")
-    try:
-        owners = registry["Entity ID"].to_numpy().astype(np.int64)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(f"{path.name} Entity ID must be an int64 owner ID") from exc
+    owners = pd.factorize(registry["Entity ID"])[0].astype(np.int64)  # IDs are text such as 80062E240
     return owners[matches], kind[matches].astype(np.int8)
 
 
