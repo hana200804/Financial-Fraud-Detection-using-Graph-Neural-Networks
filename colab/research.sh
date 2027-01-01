@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p logs reports
-stage="${1:?usage: colab/research.sh r1|r2|r3|r4|r5|format|final|final_gnn|new_attempts|none}"
+stage="${1:?usage: colab/research.sh r1|r2|r3|r4|r5|format|final|final_gnn|new_attempts|none|none_final}"
 export PYTHONUNBUFFERED=1
 
 git diff --quiet HEAD -- configs/research.yaml configs/none.yaml || {
@@ -16,7 +16,7 @@ echo "== Install"
 pip install -q -e ".[dev]"
 pip freeze > logs/research_environment.txt
 
-if [ ! -f data/processed/ibm_replay/day_end.parquet ]; then
+if [ "$stage" != none_final ] && [ ! -f data/processed/ibm_replay/day_end.parquet ]; then
     echo "== Replay HI-Small"
     python scripts/replay_prepare.py | tee logs/research_prepare.txt
 fi
@@ -74,6 +74,9 @@ none)
         python "scripts/none_$part.py" | tee "logs/research_none_$part.txt"
     done
     ;;
+none_final)
+    python scripts/none_final.py | tee -a logs/research_none_final.txt
+    ;;
 format)
     train minute minute_noformat
     python scripts/research_evaluate.py format | tee logs/research_format_evaluate.txt
@@ -86,6 +89,6 @@ esac
 
 rm -f "research_$stage.zip"
 results=(reports/research_"${stage%_gnn}"*)
-[ "$stage" != none ] || results=(reports/none_*)
+[[ "$stage" != none* ]] || results=(reports/"$stage"_*)
 zip -qr "research_$stage.zip" "${results[@]}" logs/research_*
 echo "== DONE $stage"
