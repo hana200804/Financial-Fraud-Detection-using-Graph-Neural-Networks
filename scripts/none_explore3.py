@@ -125,6 +125,26 @@ def report(name, score, rows):
     print("RESULT", line, flush=True)
 
 
+if part.startswith("within"):
+    # A model of its own for each kind, trained and tested on the same days: can anything tell them apart?
+    groups = {"big payers": (long["src_out_n"] > 1000).to_numpy() & ~ach, "one-off ACH": ach & (long["payer_amount_n"] == 0).to_numpy() & (long["pair_n"] == 0).to_numpy(),
+              "first ever payment, ACH": ach & (long["src_out_n"] == 0).to_numpy() & ~self_tx}
+    for name, g in groups.items():
+        rows = np.flatnonzero(g & (day >= 6) & ~named)
+        y = none[rows].astype(int)
+        for label in (y, np.random.default_rng(0).permutation(y)):
+            score, gains = np.zeros(len(rows)), 0
+            for tr, te in KFold(5, shuffle=True, random_state=0).split(rows):
+                m = baselines.build_model("xgboost", {**params, "early_stopping_rounds": None, "n_estimators": 100, "max_depth": 4}, 42)
+                m.fit(feats.iloc[rows[tr]], label[tr], verbose=False); score[te] = m.predict_proba(feats.iloc[rows[te]])[:, 1]
+                gains = gains + pd.Series(m.get_booster().get_score(importance_type="total_gain")).reindex(feats.columns).fillna(0)
+            kind = "true labels" if label is y else "shuffled labels"
+            top = np.argsort(-score)
+            print("WITHIN", name, kind, "rows", len(rows), "NONE", y.sum(), "rate", round(y.mean(), 5), "auc", round(roc_auc_score(label, score), 4), "ap", round(average_precision_score(label, score), 5),
+                  "caught in top 500/2500", label[top[:500]].sum(), label[top[:2500]].sum(), flush=True)
+            if label is y:
+                print((gains / gains.sum()).sort_values(ascending=False).head(12).round(3).to_dict())
+    sys.exit()
 if part.startswith("cv"):  # Not causal on purpose: a generous ceiling for these features
     rows = np.flatnonzero((day >= 6) & ~named); score = np.zeros(len(rows)); gains = 0
     for tr, te in KFold(5, shuffle=True, random_state=0).split(rows):

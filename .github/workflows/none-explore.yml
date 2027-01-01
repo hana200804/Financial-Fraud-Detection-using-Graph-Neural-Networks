@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [types, cv_base, cv_long, none_long, minute_long]
+        part: [within_long]
     steps:
       - uses: actions/checkout@v4
         with:
