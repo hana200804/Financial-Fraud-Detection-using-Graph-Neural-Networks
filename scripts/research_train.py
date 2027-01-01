@@ -22,6 +22,12 @@ VIEWS = {
     "minute_noformat": {"history": "minute", "drop": FORMAT_FEATURES},
     # Learns only laundering outside every described attempt. Rows of attempts are left out.
     "none": {"history": "minute", "only_none": True},
+    "minute_life": {"history": "minute", "additional_blocks": ("lifetime",)},
+    "minute_owner": {"history": "minute", "additional_blocks": ("owner",)},
+    "minute_both": {"history": "minute", "additional_blocks": ("lifetime", "owner")},
+    "none_life": {"history": "minute", "additional_blocks": ("lifetime",), "only_none": True},
+    "none_owner": {"history": "minute", "additional_blocks": ("owner",), "only_none": True},
+    "none_both": {"history": "minute", "additional_blocks": ("lifetime", "owner"), "only_none": True},
     # Labels of a day become known this many days late.
     "delay_1": {"history": "minute", "delay": 1},
     "delay_3": {"history": "minute", "delay": 3},
@@ -72,10 +78,15 @@ def main(argv=None, root: Path = ROOT) -> None:
 
     for view in args.views:
         options = VIEWS[view]
-        features = base
+        blocks = [base]
         if "history" in options:
-            features = pd.concat([base, read_block(data, options["history"], tx[KEYS])], axis=1)
-        features = features.drop(columns=options.get("drop", []))
+            blocks.append(read_block(data, options["history"], tx[KEYS]))
+        for name in options.get("additional_blocks", ()):
+            blocks.append(read_block(data, name, tx[KEYS]))
+        features = pd.concat(blocks, axis=1) if len(blocks) > 1 else base
+        del blocks
+        if "drop" in options:
+            features = features.drop(columns=options["drop"])
         columns = features.columns.tolist()
         scored = []
         for score_day in score_days:
@@ -102,6 +113,7 @@ def main(argv=None, root: Path = ROOT) -> None:
             scored.append(scores)
             del training
         write_scores(root, view, pd.concat(scored))
+        del features
 
 
 if __name__ == "__main__":

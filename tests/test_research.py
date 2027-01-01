@@ -141,6 +141,34 @@ def test_none_model_never_trains_on_described_attempts(tmp_path, workspace):
     assert len(pd.read_parquet(tmp_path / "data/predictions/research/none.parquet")) == 2 * 4
 
 
+def test_none_both_uses_four_blocks_and_never_reads_extra(tmp_path, workspace, monkeypatch):
+    data = tmp_path / "data/replay"
+    keys = pd.read_parquet(data / "transactions.parquet", columns=["tx_id", "time_step"])
+    keys.assign(amount_rel=np.float32(2.0)).to_parquet(data / "lifetime.parquet", index=False)
+    keys.assign(from_kind=np.float32(3), to_kind=np.float32(5)).to_parquet(
+        data / "owner.parquet", index=False,
+    )
+    keys.assign(amount_paid=50., payment_format="ACH", from_kind="Individual",
+                to_kind="Sole Proprietorship", from_owner=11, to_owner=12).to_parquet(
+        data / "extra.parquet", index=False,
+    )
+    read_parquet = pd.read_parquet
+
+    def read_model_parquet(path, *args, **kwargs):
+        assert path.name != "extra.parquet"
+        return read_parquet(path, *args, **kwargs)
+
+    monkeypatch.setattr(pd, "read_parquet", read_model_parquet)
+    research_train.main(["--views", "none_both", "--seeds", "42"], root=tmp_path)
+
+    for day, call in zip((6, 7), workspace, strict=True):
+        assert call["columns"] == ["tx_day", "minute_day", "amount_rel", "from_kind", "to_kind"]
+        assert call["labels"].index.tolist() == [
+            i for i in range((day - 1) * 4) if i % 4 != 3
+        ]
+    assert len(pd.read_parquet(tmp_path / "data/predictions/research/none_both.parquet")) == 8
+
+
 def test_rows_in_another_order_are_rejected(tmp_path, workspace):
     path = tmp_path / "data/replay/minute.parquet"
     pd.read_parquet(path).iloc[::-1].to_parquet(path, index=False)
