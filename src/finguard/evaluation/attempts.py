@@ -18,7 +18,7 @@ def compare_queues(
     hits_* hold one row per attempt and one column per seed. none_* are mean counts over seeds of
     reviewed laundering transactions outside every attempt.
     """
-    if not hits_a.index.equals(hits_b.index) or not hits_a.columns.equals(hits_b.columns):
+    if not hits_a.index.equals(hits_b.index) or sorted(hits_a.columns) != sorted(hits_b.columns):
         raise ValueError("Both queues need the same attempts and the same seeds")
     # Whole numbers until the end. Means over seeds can turn a bound of exactly 0 into a tiny positive one.
     seeds, sum_a, sum_b = hits_a.shape[1], int(hits_a.to_numpy().sum()), int(hits_b.to_numpy().sum())

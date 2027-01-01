@@ -88,8 +88,9 @@ def main(root: Path = ROOT) -> None:
     for kind in ("big_payer", "one_off", "other"):
         inside = kept["kind"].eq(kind).to_numpy()
         part, real = features[: len(kept)][inside], target[inside]
-        if real.sum() < within["folds"]:
-            print(f"{kind}: only {real.sum()} NONE, too few for {within['folds']} folds", flush=True)
+        licit = len(real) - real.sum()
+        if min(real.sum(), licit) < within["folds"]:
+            print(f"{kind}: {real.sum()} NONE and {licit} licit, too few for {within['folds']} folds", flush=True)
             continue
         shuffled = [np.random.default_rng(within["seed"] + i).permutation(real) for i in range(within["shuffles"])]
         for i, label in enumerate([real, *shuffled]):
