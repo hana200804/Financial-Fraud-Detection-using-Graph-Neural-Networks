@@ -136,6 +136,10 @@ def test_ceiling_never_scores_a_row_it_learned_from(workspace, monkeypatch):
     outside = tx["attempt"].isin(["", "NONE"])
     by_day = [average_precision_score(tx.loc[outside & tx["time_step"].eq(d), "attempt"].eq("NONE"), score[outside & tx["time_step"].eq(d)]) for d in DAYS]
     assert ceiling.loc[("none", "past_only"), "none_ap"] == pytest.approx(np.mean(by_day))
+    # Attempts compete for the reviews, so this is the count that none_evaluate reports for the same seed.
+    for k in (5, 20):
+        found = tx["attempt"].eq("NONE") & (review_rank(tx["time_step"], tx["tx_id"], score) <= k)
+        assert ceiling.loc[("none", "past_only"), f"none_at_{k}"] == found.sum()
 
     within = pd.read_csv(workspace / "reports/none_within.csv")
     assert within.groupby("kind")["labels"].apply(list).to_dict() == dict.fromkeys(["big_payer", "one_off", "other"], ["real", "shuffled_1", "shuffled_2"])
