@@ -49,32 +49,16 @@ Chỉ 19 trong 960 khoản `NONE` có tài khoản gửi từng nhận một gia
 
 Lịch sử dài giữ các giao dịch từ ngày đầu thay vì chỉ giữ 72 giờ gần nhất. Thông tin về chủ nối các tài khoản cùng người hoặc tổ chức. Cả hai chỉ dùng giao dịch ở các phút trước phút chấm. Dưới đây là số khoản `NONE` mở được trên cả kỳ, trung bình qua năm seed. [Giao thức](tasks/none/README.md#giao-thức) · [Kết quả từng lần chạy](../reports/none_runs.csv)
 
-| Mô hình phụ | K lượt/ngày | Tổng `NONE` | Tài khoản trả nhiều | ACH một lần | Còn lại |
+| Mô hình phụ | K = 20 | K = 50 | K = 100 | K = 200 | K = 500 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Cũ | 20 | 2,0 | 0,0 | 1,0 | 1,0 |
-| Cũ | 50 | 6,8 | 0,0 | 5,0 | 1,8 |
-| Cũ | 100 | 13,4 | 0,0 | 10,8 | 2,6 |
-| Cũ | 200 | 23,6 | 0,0 | 19,2 | 4,4 |
-| Cũ | 500 | 56,6 | 0,0 | 47,2 | 9,4 |
-| Lịch sử dài | 20 | 8,4 | 0,0 | 6,8 | 1,6 |
-| Lịch sử dài | 50 | 16,4 | 0,0 | 14,2 | 2,2 |
-| Lịch sử dài | 100 | 35,2 | 0,0 | 30,0 | 5,2 |
-| Lịch sử dài | 200 | 72,6 | 0,0 | 62,0 | 10,6 |
-| Lịch sử dài | 500 | 172,6 | 0,0 | 151,2 | 21,4 |
-| Chủ tài khoản | 20 | 6,6 | 0,0 | 5,6 | 1,0 |
-| Chủ tài khoản | 50 | 15,6 | 0,0 | 13,4 | 2,2 |
-| Chủ tài khoản | 100 | 32,0 | 0,0 | 28,8 | 3,2 |
-| Chủ tài khoản | 200 | 64,0 | 0,0 | 58,6 | 5,4 |
-| Chủ tài khoản | 500 | 167,6 | 0,0 | 151,4 | 16,2 |
-| Cả hai | 20 | 8,6 | 0,0 | 7,2 | 1,4 |
-| Cả hai | 50 | 19,8 | 0,0 | 17,0 | 2,8 |
-| Cả hai | 100 | 35,2 | 0,0 | 31,0 | 4,2 |
-| Cả hai | 200 | 70,2 | 0,0 | 62,6 | 7,6 |
-| Cả hai | 500 | 178,4 | 0,0 | 156,6 | 21,8 |
+| Cũ | 2,0 | 6,8 | 13,4 | 23,6 | 56,6 |
+| Lịch sử dài | 8,4 | 16,4 | 35,2 | 72,6 | 172,6 |
+| Chủ tài khoản | 6,6 | 15,6 | 32,0 | 64,0 | 167,6 |
+| Cả hai | 8,6 | 19,8 | 35,2 | 70,2 | 178,4 |
 
 [Kết quả từng lần chạy](../reports/none_runs.csv) · [So sánh và khoảng tin cậy theo loại](../reports/none_comparisons.csv)
 
-Mỗi cách thêm thông tin đạt quy tắc N4 so với mô hình cũ ở mọi mức `K` khi tính cả nhóm `NONE` hoặc chỉ tính ACH một lần. Quy tắc yêu cầu tăng ít nhất 5% và cận dưới khoảng tin cậy 95% lớn hơn 0. Phần tăng tập trung ở ACH một lần. Riêng nhóm còn lại ở K = 200, cận dưới của phép so khi thêm cả hai khối làm tròn thành 0,0. CSV đánh dấu đạt vì giá trị lưu là một số dương rất nhỏ. [Giao thức](tasks/none/README.md#giao-thức) · [So sánh theo loại](../reports/none_comparisons.csv)
+Mỗi cách thêm thông tin đạt quy tắc N4 so với mô hình cũ ở mọi mức `K` khi tính cả nhóm `NONE` hoặc chỉ tính ACH một lần. Quy tắc yêu cầu tăng ít nhất 5% và cận dưới khoảng tin cậy 95% lớn hơn 0. Phần tăng tập trung ở ACH một lần: ở K = 100, loại này tăng từ 10,8 lên 30,0 khoản khi thêm lịch sử dài, còn tài khoản trả nhiều vẫn là 0 ở mọi mức. Riêng nhóm còn lại ở K = 200, cận dưới của phép so khi thêm cả hai khối làm tròn thành 0,0. CSV đánh dấu đạt vì giá trị lưu là một số dương rất nhỏ. [Giao thức](tasks/none/README.md#giao-thức) · [So sánh theo loại](../reports/none_comparisons.csv)
 
 Ở K = 100, trung bình phải mở khoảng 37 giao dịch để gặp một khoản `NONE` với mô hình cũ, 14 với lịch sử dài, 16 với thông tin chủ và 14 khi có cả hai. Hai cách dùng lịch sử dài cùng tìm được 35,2 khoản ở mức này. Phép so N4 đối chiếu từng cách với mô hình cũ, nên kết quả này chưa đo được lợi ích riêng của việc thêm thông tin chủ khi đã có lịch sử dài. [Kết quả từng lần chạy](../reports/none_runs.csv) · [Các cặp so sánh](../reports/none_comparisons.csv)
 
