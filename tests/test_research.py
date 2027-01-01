@@ -75,6 +75,14 @@ def workspace(tmp_path, monkeypatch):
         calls.append({"columns": columns, "seed": seed, "rows": len(nodes), "illicit": nodes["label"].sum(), "labels": nodes["label"], **days})
         return {"model": Model()}
 
+    def fake_train_seeds(features, label, train, val, target, params, seeds):
+        for seed in seeds:
+            split = np.select([train, val], ["train", "val"], "")
+            nodes = features.assign(label=label, split=split)[train | val]
+            model = fake_train(nodes, "xgboost", features.columns.tolist(), params, seed)["model"]
+            yield seed, model.predict_proba(features[target])[:, 1], model.best_iteration + 1
+
+    monkeypatch.setattr(research_train, "train_seeds", fake_train_seeds)
     monkeypatch.setattr(research_train.baselines, "train", fake_train)
     return calls
 
@@ -95,6 +103,24 @@ def test_each_day_is_scored_by_a_model_that_saw_only_earlier_days(tmp_path, work
     assert scores.columns.tolist() == ["tx_id", "time_step", "seed_42", "seed_123"]
     assert scores["tx_id"].tolist() == list(range(20, 28))
     np.testing.assert_allclose(scores["seed_42"], scores["time_step"] / 100)
+
+
+def test_sharing_the_data_between_seeds_gives_the_same_models():
+    rng = np.random.default_rng(3)
+    features = pd.DataFrame(rng.normal(size=(3000, 6)), columns=list("abcdef"), dtype="float32")
+    label = pd.Series((features["a"] + features["b"] * features["c"] + rng.normal(size=3000) > 1.5).astype(int))
+    part = np.repeat(["train", "val", "target"], 1000)
+    params = {
+        "n_estimators": 200, "learning_rate": 0.1, "max_depth": 3, "subsample": 0.8, "colsample_bytree": 0.8,
+        "eval_metric": "aucpr", "early_stopping_rounds": 10,
+    }
+    shared = research_train.train_seeds(features, label, part == "train", part == "val", part == "target", params, SEEDS)
+    for seed, scores, trees in shared:
+        alone = research_train.baselines.train(
+            features.assign(label=label, split=part), "xgboost", list(features), params, seed,
+        )["model"]
+        assert trees == alone.best_iteration + 1 < 200
+        np.testing.assert_array_equal(scores, alone.predict_proba(features[part == "target"])[:, 1])
 
 
 def test_late_labels_push_training_and_early_stopping_back(tmp_path, workspace):
