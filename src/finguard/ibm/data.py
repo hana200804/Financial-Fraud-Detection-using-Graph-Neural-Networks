@@ -67,11 +67,14 @@ _END_RE = re.compile(r"^END LAUNDERING ATTEMPT(?:\s*[-:].*)?$")
 _PATTERN_NAME_RE = re.compile(r"^[A-Z0-9][A-Z0-9 _-]*$")
 
 
-def download(raw_dir: Path, dataset: str = "HI-Small") -> None:
-    """Download the CSV and pattern files of one dataset into raw_dir atomically."""
+def download(raw_dir: Path, dataset: str = "HI-Small", *, include_accounts: bool = False) -> None:
+    """Download a dataset's files into raw_dir atomically, optionally including the registry."""
     raw_dir = Path(raw_dir)
     raw_dir.mkdir(parents=True, exist_ok=True)
-    for name in (f"{dataset}_Trans.csv", f"{dataset}_Patterns.txt"):
+    names = [f"{dataset}_Trans.csv", f"{dataset}_Patterns.txt"]
+    if include_accounts:
+        names.append(f"{dataset}_accounts.csv")
+    for name in names:
         destination = raw_dir / name
         if destination.is_file():
             continue
