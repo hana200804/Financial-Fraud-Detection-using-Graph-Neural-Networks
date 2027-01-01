@@ -152,3 +152,19 @@ def test_ceiling_never_scores_a_row_it_learned_from(workspace, monkeypatch):
     real = within[within["labels"].eq("real")].set_index("kind")
     assert real.loc["one_off", "auc"] > 0.9 and real.loc["big_payer", "auc"] < 0.7
     assert within.groupby("kind")["none"].nunique().eq(1).all()
+
+
+def test_a_kind_without_licit_transactions_is_skipped(workspace, monkeypatch, capsys):
+    class Tree(DecisionTreeClassifier):
+        def fit(self, features, target, verbose):
+            return super().fit(features, target)
+
+    monkeypatch.setattr(none_ceiling.baselines, "build_model", lambda kind, params, seed: Tree(max_depth=2, random_state=seed))
+    monkeypatch.setattr(none_ceiling, "xgboost_params", lambda configs: {})
+    data = workspace / "data/replay"
+    lifetime, tx = pd.read_parquet(data / "lifetime.parquet"), pd.read_parquet(data / "transactions.parquet")
+    lifetime.loc[tx["attempt"].ne("NONE"), "src_out_n"] = 0
+    lifetime.to_parquet(data / "lifetime.parquet", index=False)
+    none_ceiling.main(workspace)
+    assert set(pd.read_csv(workspace / "reports/none_within.csv")["kind"]) == {"one_off", "other"}
+    assert "NONE and 0 licit, too few" in capsys.readouterr().out

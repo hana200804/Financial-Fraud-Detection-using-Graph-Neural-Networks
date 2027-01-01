@@ -34,6 +34,10 @@ def test_compare_queues_applies_the_three_locked_conditions():
     assert same["difference"] == same["low"] == same["high"] == 0 and not same["better"]
     with pytest.raises(ValueError, match="same attempts"):
         compare_queues(_hits(3, total=5), _hits(3, total=6), 0, 0, **options)
+    # The seeds may come in any order, but they have to be the same ones.
+    assert compare_queues(_hits(30), _hits(10)[SEEDS[::-1]], 5, 5, **options) == clear
+    with pytest.raises(ValueError, match="same seeds"):
+        compare_queues(_hits(30), _hits(10)[SEEDS[:1]], 5, 5, **options)
 
 
 def test_compare_queues_has_no_rounding_noise_at_the_two_thresholds():
