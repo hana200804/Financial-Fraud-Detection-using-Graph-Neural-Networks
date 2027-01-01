@@ -156,6 +156,7 @@ _ACCOUNTS_CSV = (
     "One,1,0001,800737690,Individual #99\n"
     "Two,002,0001,80062E240,Corporation #77\n"
     "Two,2,FUTURE,80062E240,Corporation #77\n"
+    "Two,2,UNUSED,80062E250,Trust #5\n"
 )
 
 

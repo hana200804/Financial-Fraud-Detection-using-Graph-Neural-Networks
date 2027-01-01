@@ -51,15 +51,6 @@ def _account_attributes(path, tx):
     registry = registry.drop_duplicates(["Bank ID", "Account Number"]).set_index(
         ["Bank ID", "Account Number"],
     )
-    missing = registry["Entity ID"].isna()
-    if missing.any():
-        raise ValueError(f"Missing owner for bank/account {registry.index[missing][0]!r}")
-    names = registry["Entity Name"].str.split(" #", n=1).str[0]
-    kind = pd.Index(OWNER_KINDS).get_indexer(names)
-    if (kind < 0).any():
-        invalid = np.flatnonzero(kind < 0)[0]
-        raise ValueError(f"Unknown owner kind {names.iloc[invalid]!r} for {registry.index[invalid]!r}")
-
     endpoints = []
     for node, side in (("src", "from"), ("dst", "to")):
         columns = [node, f"{side}_bank", f"{side}_account"]
@@ -71,8 +62,17 @@ def _account_attributes(path, tx):
     matches = registry.index.get_indexer(lookup)
     if (matches < 0).any():
         raise ValueError(f"Missing owner for bank/account {lookup[np.flatnonzero(matches < 0)[0]]!r}")
+    registry = registry.iloc[matches]  # Accounts that never pay or receive do not matter
+    missing = registry["Entity ID"].isna()
+    if missing.any():
+        raise ValueError(f"Missing owner for bank/account {registry.index[missing][0]!r}")
+    names = registry["Entity Name"].str.split(" #", n=1).str[0]
+    kind = pd.Index(OWNER_KINDS).get_indexer(names)
+    if (kind < 0).any():
+        invalid = np.flatnonzero(kind < 0)[0]
+        raise ValueError(f"Unknown owner kind {names.iloc[invalid]!r} for {registry.index[invalid]!r}")
     owners = pd.factorize(registry["Entity ID"])[0].astype(np.int64)  # IDs are text such as 80062E240
-    return owners[matches], kind[matches].astype(np.int8)
+    return owners, kind.astype(np.int8)
 
 
 def _fit_amount_medians(paid, currency, time_step, amount_fit):
