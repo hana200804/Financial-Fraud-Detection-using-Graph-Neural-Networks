@@ -48,6 +48,23 @@ def xgboost_params(configs: Path) -> dict:
     return {**params, "device": "cuda"} if torch.cuda.is_available() else params
 
 
+def train_seeds(features, label, train, val, target, params: dict, seeds: list[int]):
+    """Yield (seed, scores, trees). The models equal baselines.train, but all seeds share one copy of the data."""
+    import xgboost as xgb
+
+    train_data = xgb.QuantileDMatrix(features.loc[train], label[train])
+    val_data = xgb.QuantileDMatrix(features.loc[val], label[val], ref=train_data)
+    target_data = xgb.DMatrix(features.loc[target])
+    for seed in seeds:
+        model = baselines.build_model("xgboost", params, seed)
+        booster = xgb.train(
+            model.get_xgb_params(), train_data, model.get_num_boosting_rounds(), evals=[(val_data, "val")],
+            early_stopping_rounds=model.early_stopping_rounds, verbose_eval=False,
+        )
+        trees = booster.best_iteration + 1
+        yield seed, booster.predict(target_data, iteration_range=(0, trees)), trees
+
+
 def write_scores(root: Path, run: str, scores: pd.DataFrame) -> None:
     destination = root / "data/predictions/research"
     destination.mkdir(parents=True, exist_ok=True)
@@ -74,20 +91,12 @@ def main(argv=None, root: Path = ROOT) -> None:
     tx = pd.read_parquet(data / "transactions.parquet", columns=[*KEYS, "label", "attempt"])
     outside_attempts = tx["attempt"].isin(["", "NONE"]).to_numpy()
     day = tx["time_step"].to_numpy()
-    base = read_block(data, "tx", tx[KEYS])
 
     for view in args.views:
         options = VIEWS[view]
-        blocks = [base]
-        if "history" in options:
-            blocks.append(read_block(data, options["history"], tx[KEYS]))
-        for name in options.get("additional_blocks", ()):
-            blocks.append(read_block(data, name, tx[KEYS]))
-        features = pd.concat(blocks, axis=1) if len(blocks) > 1 else base
-        del blocks
-        if "drop" in options:
-            features = features.drop(columns=options["drop"])
-        columns = features.columns.tolist()
+        names = ["tx", *([options["history"]] if "history" in options else []), *options.get("additional_blocks", ())]
+        features = pd.concat([read_block(data, name, tx[KEYS]) for name in names], axis=1)
+        features = features.drop(columns=options.get("drop", []))
         scored = []
         for score_day in score_days:
             # Nothing from the scored day or later reaches training, early stopping, or the threshold.
@@ -95,23 +104,16 @@ def main(argv=None, root: Path = ROOT) -> None:
             known = day <= last_known
             if options.get("only_none"):
                 known &= outside_attempts
-            training = features.loc[known].assign(
-                label=tx.loc[known, "label"],
-                split=np.where(day[known] == last_known, "val", "train"),
-            )
             target = day == score_day
             scores = tx.loc[target, KEYS].copy()
-            for seed in seeds:
+            started = perf_counter()
+            for seed, score, trees in train_seeds(
+                features, tx["label"], known & (day < last_known), known & (day == last_known), target, params, seeds,
+            ):
+                scores[f"seed_{seed}"] = score
+                print(f"{view} day={score_day} seed={seed} trees={trees} time={perf_counter() - started:.1f}s", flush=True)
                 started = perf_counter()
-                model = baselines.train(training, "xgboost", columns, params, seed)["model"]
-                scores[f"seed_{seed}"] = model.predict_proba(features.loc[target])[:, 1]
-                print(
-                    f"{view} day={score_day} seed={seed} trees={model.best_iteration + 1} "
-                    f"time={perf_counter() - started:.1f}s",
-                    flush=True,
-                )
             scored.append(scores)
-            del training
         write_scores(root, view, pd.concat(scored))
         del features
 

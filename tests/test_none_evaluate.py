@@ -62,6 +62,7 @@ def workspace(tmp_path):
             "ceiling": {"seed": 42, "folds": 4, "trees": 3, "max_depth": 2},
             "within": {"seed": 42, "folds": 4, "trees": 3, "max_depth": 2, "shuffles": 2},
             "comparisons": [{"a": f"none_{name}", "b": "none"} for name in ("life", "owner", "both")],
+            "attempts": [{"a": "minute_life", "b": "minute"}],
             "blindspot": {"primary": "minute", "secondary": "none_both", "shares": [0.25, 0.5], "select_days": [6, 7], "confirm_days": [8, 9]},
         },
         "ibm": {"params": {"xgboost": {"learning_rate": 0.1}}},
@@ -100,6 +101,11 @@ def test_counts_match_a_direct_count_and_only_the_helped_runs_win(workspace):
 
     verdict = pd.read_csv(reports / "none_comparisons.csv").query("k == 20 and kind == 'all'").set_index("a")["better"]
     assert verdict.to_dict() == {"none_life": True, "none_owner": False, "none_both": True}
+    attempts = pd.read_csv(reports / "none_attempts.csv").query("k == 20").set_index("counted")
+    mean = runs.query("k == 20 and period == 'all'").groupby("run")["attempts"].mean()
+    assert attempts.loc["all", "attempts_a"] == mean["minute_life"] and attempts.loc["all", "attempts_b"] == mean["minute"]
+    # Attempt 99 began on day 1, so it is the one that the stricter count drops.
+    assert attempts.loc["started_later", "attempts_total"] == attempts.loc["all", "attempts_total"] - 1
     split = pd.read_csv(reports / "none_split_comparisons.csv")
     assert split["none_a"].gt(split["none_b"]).all()
 

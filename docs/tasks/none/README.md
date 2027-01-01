@@ -68,7 +68,27 @@ Ngày 01/01/2027, Claude chạy thử trên HI-Small, seed 42, trước khi vi�
 
 **N5.** Đúng quy tắc của R3: chọn tỷ lệ trên ngày 6–8, kết luận trên ngày 9–10, số `NONE` tăng ít nhất 5%, cận dưới KTC 95% lớn hơn 0, số vụ giảm không quá 5%.
 
-**N6.** Khóa trong `configs/none_final.yaml` sau khi có N1–N5 và trước khi tải HI-Medium.
+**Câu hỏi thêm sau khi chạy.** Tám lượt trên cho thấy `minute_life` tìm được nhiều vụ hơn `minute`, điều mà giao thức không hỏi. Phép so này được thêm vào `configs/none.yaml` (mục `attempts`) sau khi đã thấy số, nên trên HI-Small nó chỉ là thăm dò.
+
+**N6.** Khóa trong `configs/none_final.yaml` sau khi có N1–N5 và trước khi tải HI-Medium. Cả năm ngày 6–10 đều là phép thử, năm seed như trước.
+
+HI-Medium có 32 triệu giao dịch trong 16 ngày theo bài gốc, tức mỗi ngày nhiều gấp khoảng 4 lần HI-Small. Vì vậy 100 lượt mở mỗi ngày trên HI-Medium gần với 20 đến 25 lượt trên HI-Small, và 500 lượt thì gần với 100. Mức `K` của từng giả thuyết được chọn theo đó.
+
+| | Kết luận từ HI-Small | Số trên HI-Small | Đứng vững khi trên HI-Medium |
+|---|---|---|---|
+| M1 | Khoản `NONE` của người trả lớn là xổ số | AUC 0,488, cả 304 khoản đều có bản sao hợp lệ | AUC của `within` trong khoảng 0,45–0,55 **và** ít nhất 90% có bản sao hợp lệ |
+| M2 | Thiếu thông tin, không phải mô hình học chưa tới | mô hình trần `none_both` có AP 0,055 | AP của mô hình trần `none_both` dưới 0,10 |
+| M3 | Trí nhớ dài giúp mô hình phụ tìm thêm `NONE` (`none_life − none`) | 35,2 so với 13,4 | đạt quy tắc N4 ở K = 100 |
+| M4 | Thêm cả chủ tài khoản cũng vậy (`none_both − none`) | 35,2 so với 13,4 | đạt quy tắc N4 ở K = 100 |
+| M5 | Dành 5% lượt mở cho `none_both` tìm thêm `NONE` mà không mất quá 5% số vụ | ngày 9–10: `NONE` 1,2 so với 0, số vụ 74,0 so với 76,0 | đạt quy tắc N5 ở K = 100, trên cả năm ngày |
+| M6 | Trí nhớ dài giúp mô hình chính tìm thêm vụ khi có đủ lượt mở (`minute_life − minute`) | K = 100: 168,8 so với 147,6 | số vụ tăng ít nhất 5% và cận dưới KTC 95% lớn hơn 0 ở K = 500 |
+| M7 | Khi ít lượt mở, mỗi tài khoản tối đa một giao dịch mỗi ngày thì tìm nhiều vụ hơn (`cap`, mức 1) | tăng 20%, 24% và 18% ở K = 20, 50, 100 | số vụ tăng ít nhất 5% và cận dưới KTC 95% lớn hơn 0 ở cả K = 20, 50 và 100 |
+
+- M6 và M7 chỉ xét số vụ. Điều kiện thứ ba của R (`NONE` không giảm quá 5%) bỏ đi vì mô hình chính tìm được gần như không khoản `NONE` nào, và 0,2 giảm còn 0 đã đủ làm nó trượt. Số `NONE` vẫn được báo kèm.
+- M6 được báo thêm ở K = 100 và theo cách chỉ đếm vụ bắt đầu từ ngày 6. Trên HI-Small ở K = 20, `minute_life` tìm ít vụ hơn `minute` (50,2 so với 56,6), nên M6 không đòi hỏi gì ở mức thấp.
+- M7 là phép thử lại của một quan sát trên LI-Small: trần theo tài khoản đạt ở 20 và 50 lượt, không đạt ở 100.
+- Kiểm định chi bình phương trên 15 người trả lớn của HI-Small cho p = 0,036, tức tỷ lệ giữa họ có thể không bằng nhau tuyệt đối. M1 vì vậy hỏi điều có ích hơn: có mô hình nào tách được hay không.
+- Nếu lượt chạy gặp lỗi kỹ thuật thì chỉ sửa lỗi, không đổi cấu hình, và ghi lại trong báo cáo.
 
 ## Hợp đồng dữ liệu
 

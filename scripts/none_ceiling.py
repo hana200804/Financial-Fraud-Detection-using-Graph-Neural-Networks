@@ -64,7 +64,7 @@ def main(root: Path = ROOT) -> None:
     target = kept["attempt"].eq("NONE").to_numpy(dtype=int)
 
     rows = []
-    for run, extra in EXTRA.items():
+    for run, extra in ((run, extra) for run, extra in EXTRA.items() if run in options["runs"]):
         columns = [column for name in ("tx", "minute", *extra) for column in names[name]]
         ceiling = cross_fit(
             features.loc[: len(kept) - 1, columns], target, options["ceiling"], params, features.loc[len(kept):, columns],
