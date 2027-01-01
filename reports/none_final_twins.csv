@@ -1,0 +1,7 @@
+kind,group,rows,with_twin,share,median_twins,with_earlier_twin
+big_payer,attempt,0,0,0.0,,0
+big_payer,NONE,1307,1307,1.0,6.0,1307
+one_off,attempt,6259,0,0.0,,0
+one_off,NONE,2051,0,0.0,,0
+other,attempt,475,0,0.0,,0
+other,NONE,530,1,0.0018867924528301887,1.0,1
