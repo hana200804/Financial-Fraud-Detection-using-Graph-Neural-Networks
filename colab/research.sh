@@ -69,7 +69,7 @@ none)
     # Protocol: docs/tasks/none/README.md
     [ -f data/processed/ibm_replay/owner.parquet ] ||
         python scripts/none_prepare.py | tee logs/research_none_prepare.txt
-    train minute none minute_life none_life minute_owner none_owner minute_both none_both
+    train $(python -c 'import yaml; print(*yaml.safe_load(open("configs/none.yaml"))["runs"])')
     for part in anatomy evaluate ceiling; do
         python "scripts/none_$part.py" | tee "logs/research_none_$part.txt"
     done

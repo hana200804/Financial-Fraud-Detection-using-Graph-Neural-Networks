@@ -58,7 +58,7 @@ def workspace(tmp_path):
             "replay": {"processed_dir": "data/replay"}, "bootstrap": {"samples": 200, "seed": 42},
         },
         "none": {
-            "big_payer": 1000,
+            "big_payer": 1000, "runs": RUNS,
             "ceiling": {"seed": 42, "folds": 4, "trees": 3, "max_depth": 2},
             "within": {"seed": 42, "folds": 4, "trees": 3, "max_depth": 2, "shuffles": 2},
             "comparisons": [{"a": f"none_{name}", "b": "none"} for name in ("life", "owner", "both")],

@@ -73,12 +73,8 @@ def main(root: Path = ROOT) -> None:
         yaml.safe_load((root / f"configs/{name}.yaml").read_text(encoding="utf-8")) for name in ("research", "none")
     )
     tx = load_scored_days(root, config, options["big_payer"])
-    pairs = options["comparisons"]
-    names = dict.fromkeys(name for pair in pairs for name in (pair["b"], pair["a"]))
-    for view in [*names]:
-        names[view.replace("none", "minute")] = None  # The main model with the same columns
     scores = {
-        run: _load_scores(root / f"data/predictions/research/{run}.parquet", run, tx[KEYS]) for run in names
+        run: _load_scores(root / f"data/predictions/research/{run}.parquet", run, tx[KEYS]) for run in options["runs"]
     }
     ks = config["queue"]["k"]
     runs, hits = count_runs(tx, scores, ks)
@@ -87,7 +83,7 @@ def main(root: Path = ROOT) -> None:
         # Attempts are not the job of these models, so zeros switch that condition off.
         {**pair, "kind": kind, "k": k, **compare_none_queues(
             hits[pair["a"], k][rows], hits[pair["b"], k][rows], 0, 0, **config["bootstrap"])}
-        for pair in pairs for kind in ("all", "one_off", "big_payer", "other") for k in ks
+        for pair in options["comparisons"] for kind in ("all", "one_off", "big_payer", "other") for k in ks
         for rows in [kinds.eq(kind) if kind != "all" else kinds.notna()]
     ]).drop(columns=["attempts_a", "attempts_b"])
     reports = root / "reports"
