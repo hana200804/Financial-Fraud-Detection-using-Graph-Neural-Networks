@@ -32,7 +32,8 @@ def require_locked(root: Path, config: str = CONFIG) -> str:
     commit = git("log", "-1", "--format=%h at %cI", "--", config).stdout.strip()
     if not commit or git("status", "--porcelain", "--", "configs", "scripts", "src").stdout.strip():
         raise SystemExit(f"{config} and the code must be committed before the sealed dataset is opened")
-    return commit
+    # A run also reads the other files in configs, so a change in any of them is another configuration.
+    return f"{commit}, configs {git('rev-parse', 'HEAD:configs').stdout.strip()}"
 
 
 def build_workspace(root: Path, final: dict, workspace: Path) -> Path:

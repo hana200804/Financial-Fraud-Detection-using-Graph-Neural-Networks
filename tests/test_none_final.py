@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 from types import SimpleNamespace
 
@@ -108,6 +109,29 @@ def test_an_interrupted_run_continues_with_what_is_missing(repository):
     steps.clear()
     none_final.main(root=root)
     assert ("prepare",) not in steps and ("blocks",) in steps
+
+
+def test_an_interrupted_copy_publishes_the_rest_without_scoring_again(repository, monkeypatch):
+    root, git, steps = repository
+    git("add", "-A")
+    git("commit", "-q", "-m", "lock")
+    copy = shutil.copy
+
+    def copy_until_the_disk_is_full(source, target):
+        if list((root / "reports").glob("none_final_*.csv")):
+            raise OSError("disk full")
+        return copy(source, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(none_final.shutil, "copy", copy_until_the_disk_is_full)
+        with pytest.raises(OSError, match="disk full"):
+            none_final.main(root=root)
+    assert len(list((root / "reports").glob("none_final_*.csv"))) == 1
+    steps.clear()
+    none_final.main(root=root)
+    assert steps == [] and len(list((root / "reports").glob("none_final_*.csv"))) == 4
+    with pytest.raises(SystemExit, match="only once"):
+        none_final.main(root=root)
 
 
 def test_the_locked_runs_cover_every_hypothesis(tmp_path):
