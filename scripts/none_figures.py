@@ -47,7 +47,7 @@ def load_datasets(reports: Path) -> list[tuple[str, dict[str, pd.DataFrame]]]:
 
     datasets = [("HI-Small", read_group("none_"))]
     if not any((reports / f"none_final_{name}.csv").is_file() for name in TABLES):
-        print("No reports/none_final_*.csv yet, drawing HI-Small only")
+        print("No HI-Medium tables (reports/none_final_*.csv) yet, drawing HI-Small only")
         return datasets
     return [*datasets, ("HI-Medium", read_group("none_final_"))]
 
