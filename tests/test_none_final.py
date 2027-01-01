@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 import yaml
 
-from scripts import none_final
+from scripts import none_ceiling, none_final
+from scripts.research_final import build_workspace
 
 
 @pytest.fixture
@@ -107,3 +108,18 @@ def test_an_interrupted_run_continues_with_what_is_missing(repository):
     steps.clear()
     none_final.main(root=root)
     assert ("prepare",) not in steps and ("blocks",) in steps
+
+
+def test_the_locked_runs_cover_every_hypothesis(tmp_path):
+    final = yaml.safe_load((none_final.ROOT / "configs/none_final.yaml").read_text(encoding="utf-8"))
+    build_workspace(none_final.ROOT, final, tmp_path)
+    ibm, research, none = (
+        yaml.safe_load((tmp_path / f"configs/{name}.yaml").read_text(encoding="utf-8")) for name in ("ibm", "research", "none")
+    )
+    assert ibm["dataset"] == "HI-Medium" and ibm["expected"] is None
+    assert research["folds"]["score_days"] == [6, 7, 8, 9, 10] and {20, 50, 100, 500} <= set(research["queue"]["k"])
+    assert research["policies"]["names"] == ["cap"] and research["policies"]["per_group"] == [1]
+    needed = {run for pair in none["comparisons"] + none["attempts"] for run in pair.values()}
+    needed |= {none["blindspot"]["primary"], none["blindspot"]["secondary"], research["policies"]["score"]}
+    assert needed == set(none["runs"]) and none["blindspot"]["shares"] == [0.05]
+    assert "none_both" in none_ceiling.EXTRA and none["within"] == {"seed": 42, "folds": 5, "trees": 100, "max_depth": 4, "shuffles": 2}
