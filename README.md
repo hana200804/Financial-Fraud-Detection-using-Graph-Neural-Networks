@@ -78,20 +78,20 @@ Cách làm, các thử nghiệm không thành công và nguồn của từng con
 
 ## Nghiên cứu tiếp: vì sao nhiều khoản rửa tiền bị bỏ sót?
 
-Nhiều khoản rửa tiền không thuộc vụ nào: tiền bẩn được đem trả lương hoặc mua hàng, trông như mọi giao dịch bình thường. Các mô hình ở trên gần như bỏ sót hết. Dự án tìm nguyên nhân trên HI-Small và khóa lại bảy kết luận. Sau đó mới mở bộ **HI-Medium**, lớn gấp 4 lần, đúng một lần để kiểm tra. **Cả bảy kết luận đều đạt**, dù có cái lợi ích rất nhỏ.
+Nhiều khoản rửa tiền không thuộc vụ nào: tiền bẩn được đem trả lương hoặc mua hàng, trông như mọi giao dịch bình thường. Các mô hình ở trên gần như bỏ sót hết. Dự án tìm nguyên nhân trên HI-Small và khóa lại bảy kết luận. Sau đó mới mở bộ **HI-Medium**, mỗi ngày nhiều giao dịch gấp 4 lần, đúng một lần để kiểm tra. **Cả bảy kết luận đều đạt**, dù có cái lợi ích rất nhỏ.
 
 | Loại giao dịch bị sót | Chiếm | Vì sao bị sót |
 |---|:---:|---|
-| Từ tài khoản chi trả rất nhiều khoản | 33,6% | **Không phân biệt được.** Khoản nào cũng có ít nhất một khoản sạch y hệt: cùng người gửi, người nhận, số tiền và hình thức. |
-| Chuyển khoản một lần cho người chưa từng giao dịch | 52,8% | **Thiếu thông tin.** Khi mô hình nhớ lâu hơn 3 ngày, số tìm được tăng gấp đôi, nhưng mới là 20 trong 2.051 khoản. |
+| Từ tài khoản chi trả rất nhiều khoản | 33,6% | **Không phân biệt được với thông tin hiện có.** Khoản nào cũng có ít nhất một khoản sạch y hệt: cùng người gửi, người nhận, số tiền và hình thức. |
+| Chuyển khoản ACH một lần, cho người chưa từng giao dịch và với số tiền chưa từng trả | 52,8% | **Thiếu thông tin.** Mô hình học riêng cho các khoản bị sót tìm được gấp đôi khi nhớ lâu hơn 3 ngày, nhưng mới là 20 trong 2.051 khoản. |
 | Còn lại | 13,6% | **Quá hiếm.** Khoảng 15.000 giao dịch mới có một. |
 
-*Số trên HI-Medium, với 100 lượt xem mỗi ngày trong 5 ngày.*
+*Số trên HI-Medium, với 100 lượt xem mỗi ngày trong 5 ngày. ACH là hình thức chuyển khoản giữa các ngân hàng ở Mỹ.*
 
 **Hai điều rút ra:**
 
-- **Đổi mô hình chưa phải việc nên làm trước.** Một mô hình được học cả đáp án của phần lớn giao dịch trong chính 5 ngày đó cũng chỉ tìm được 30 khoản, so với 23 khoản khi học đúng cách. Cái thiếu là thông tin, ví dụ nguồn gốc của số tiền.
-- **Mỗi tài khoản chỉ nên xem một giao dịch mỗi ngày.** Quy tắc đơn giản này giúp tìm được 334 vụ thay vì 271 trên HI-Medium, và 174 thay vì 148 trên HI-Small. Trên LI-Small, bộ chỉ có 84 vụ, nó chỉ có ích khi mỗi ngày xem 20 đến 50 giao dịch.
+- **Đổi mô hình chưa phải việc nên làm trước.** Một mô hình được học cả đáp án của phần lớn giao dịch trong chính 5 ngày đó cũng chỉ tìm được 30 trong 3.888 khoản, gần như bằng mức trung bình 29 khoản khi chỉ học từ quá khứ. Cái thiếu là thông tin, ví dụ nguồn gốc của số tiền.
+- **Khi ít lượt xem, mỗi tài khoản chỉ nên xem một giao dịch mỗi ngày.** Với 100 lượt, quy tắc đơn giản này giúp tìm được 334 vụ thay vì 271 trên HI-Medium, và 174 thay vì 148 trên HI-Small. Khi có nhiều lượt xem so với số vụ thì nó hết tác dụng: trên HI-Small là từ 200 lượt, trên LI-Small (chỉ có 84 vụ) là từ 100 lượt.
 
 Chi tiết nằm trong [báo cáo về các khoản bị bỏ sót](docs/none.md).
 

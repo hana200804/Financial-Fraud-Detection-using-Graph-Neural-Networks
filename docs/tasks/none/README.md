@@ -90,7 +90,7 @@ HI-Medium có 32 triệu giao dịch trong 16 ngày theo bài gốc, tức mỗi
 - Kiểm định chi bình phương trên 15 người trả lớn của HI-Small cho p = 0,036, tức tỷ lệ giữa họ có thể không bằng nhau tuyệt đối. M1 vì vậy hỏi điều có ích hơn: có mô hình nào tách được hay không.
 - Nếu lượt chạy gặp lỗi kỹ thuật thì chỉ sửa lỗi, không đổi cấu hình, và ghi lại trong báo cáo.
 
-**Kết quả N6** (thêm ngày 02/01/2027, sau lượt chạy duy nhất trên HI-Medium; bảng giả thuyết phía trên giữ nguyên). Ngày 6–10 có 9,24 triệu giao dịch, trong đó 3.888 khoản `NONE` và 1.431 vụ. Số là trung bình năm seed.
+**Kết quả N6** (thêm ngày 02/01/2027, sau lượt chạy duy nhất trên HI-Medium; bảng giả thuyết phía trên giữ nguyên). Ngày 6–10 có 9,24 triệu giao dịch, trong đó 3.888 khoản `NONE` và 1.431 vụ. M3–M7 là trung bình năm seed. M1 và M2 chỉ dùng một seed (42), chia 5 phần.
 
 | | Số trên HI-Medium | Đứng vững |
 |---|---|---|
@@ -99,8 +99,8 @@ HI-Medium có 32 triệu giao dịch trong 16 ngày theo bài gốc, tức mỗi
 | M3 | 31,0 so với 17,0, hiệu +14,0 [+6,2 đến +21,4] | có |
 | M4 | 29,2 so với 17,0, hiệu +12,2 [+4,2 đến +20,4] | có |
 | M5 | `NONE` 1,8 so với 0,2, hiệu +1,6 [+0,6 đến +3,0]. Số vụ 260,4 so với 270,8, tức −3,8% | có |
-| M6 | K = 500: 892,0 so với 828,6 vụ, hiệu +63,4 [+38,6 đến +86,0], tức +7,7% | có |
-| M7 | K = 20: 80,2 so với 71,0, +13,0% [+3,2 đến +15,6]. K = 50: 181,2 so với 163,0, +11,2% [+9,2 đến +27,8]. K = 100: 333,8 so với 270,8, +23,3% [+48,2 đến +78,2] | có |
+| M6 | K = 500: 892,0 so với 828,6 vụ, hiệu +63,4 [+38,6 đến +86,0], tức +7,7%. `NONE`: 0,8 so với 1,4 | có |
+| M7 | K = 20: 80,2 so với 71,0, +13,0% [+3,2 đến +15,6]. K = 50: 181,2 so với 163,0, +11,2% [+9,2 đến +27,8]. K = 100: 333,8 so với 270,8, +23,3% [+48,2 đến +78,2]. `NONE`: 0,2 so với 0,2 ở cả ba mức | có |
 
 Khoảng trong ngoặc vuông là KTC 95% của hiệu, tính bằng số giao dịch `NONE` hoặc số vụ.
 
@@ -154,6 +154,7 @@ Lượt chạy mất khoảng 4,6 giờ trên Colab T4 High-RAM, đỉnh RAM 28,
 | 3 | Chạy trên Colab, khóa và mở HI-Medium (N6) | `none-final` | Claude | (file này) |
 | 4 | Hình | `none-figures` | Gemini | [gemini-figures.md](gemini-figures.md) |
 | 4 | Báo cáo | `none-report` | Codex | [codex-report.md](codex-report.md) |
+| 5 | Rà soát cả nghiên cứu | `none-report` | Gemini | [gemini-review.md](gemini-review.md) |
 
 Ba phần của đợt 2 chạy song song vì chỉ nói chuyện với nhau qua hợp đồng dữ liệu ở trên.
 
