@@ -3,11 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p logs reports
-stage="${1:?usage: colab/research.sh r1|r2|r3|r4|r5|format|final|final_gnn|new_attempts}"
+stage="${1:?usage: colab/research.sh r1|r2|r3|r4|r5|format|final|final_gnn|new_attempts|none}"
 export PYTHONUNBUFFERED=1
 
-git diff --quiet HEAD -- configs/research.yaml || {
-    echo "ERROR: configs/research.yaml differs from git HEAD" >&2
+git diff --quiet HEAD -- configs/research.yaml configs/none.yaml || {
+    echo "ERROR: configs/research.yaml or configs/none.yaml differs from git HEAD" >&2
     exit 1
 }
 git log -1 --format='research.yaml locked in %h at %cI' -- configs/research.yaml | tee "logs/research_${stage}_locked.txt"
@@ -65,6 +65,15 @@ final_gnn)
 new_attempts)
     python scripts/research_new_attempts.py | tee logs/research_new_attempts.txt
     ;;
+none)
+    # Protocol: docs/tasks/none/README.md
+    [ -f data/processed/ibm_replay/owner.parquet ] ||
+        python scripts/none_prepare.py | tee logs/research_none_prepare.txt
+    train $(python -c 'import yaml; print(*yaml.safe_load(open("configs/none.yaml"))["runs"])')
+    for part in anatomy evaluate ceiling; do
+        python "scripts/none_$part.py" | tee "logs/research_none_$part.txt"
+    done
+    ;;
 format)
     train minute minute_noformat
     python scripts/research_evaluate.py format | tee logs/research_format_evaluate.txt
@@ -76,5 +85,7 @@ format)
 esac
 
 rm -f "research_$stage.zip"
-zip -qr "research_$stage.zip" reports/research_"${stage%_gnn}"* logs/research_*
+results=(reports/research_"${stage%_gnn}"*)
+[ "$stage" != none ] || results=(reports/none_*)
+zip -qr "research_$stage.zip" "${results[@]}" logs/research_*
 echo "== DONE $stage"

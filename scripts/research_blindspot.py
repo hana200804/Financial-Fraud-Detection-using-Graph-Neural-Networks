@@ -99,12 +99,8 @@ def _load_scores(path: Path, name: str, keys: pd.DataFrame) -> pd.DataFrame:
     return scores
 
 
-def main(argv=None, root: Path = ROOT) -> None:
-    parser = argparse.ArgumentParser(description="Evaluate the R3 blind-spot budget split.")
-    parser.parse_args(argv)
-
-    config = yaml.safe_load((root / "configs/research.yaml").read_text(encoding="utf-8"))
-    blindspot = config["blindspot"]
+def split_budget(root: Path, config: dict, blindspot: dict, prefix: str) -> None:
+    """Choose the share on select_days, judge it on confirm_days, and write <prefix>_*.csv."""
     ks = [int(k) for k in config["queue"]["k"]]
     primary_k = int(config["queue"]["primary_k"])
     score_days = [int(d) for d in config["folds"]["score_days"]]
@@ -234,8 +230,8 @@ def main(argv=None, root: Path = ROOT) -> None:
 
     reports_dir = root / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
-    shares_df.to_csv(reports_dir / "research_r3_shares.csv", index=False)
-    comparisons.to_csv(reports_dir / "research_r3_comparisons.csv", index=False)
+    shares_df.to_csv(reports_dir / f"{prefix}_shares.csv", index=False)
+    comparisons.to_csv(reports_dir / f"{prefix}_comparisons.csv", index=False)
 
     print(f"Selected share on select_days {select_days} (K={primary_k}): {chosen}\n")
     primary_df = shares_df.loc[shares_df["k"].eq(primary_k)]
@@ -257,6 +253,13 @@ def main(argv=None, root: Path = ROOT) -> None:
     )
     print(f"Daily mean over seeds at K={primary_k}\n{daily.round(2).to_string()}\n")
     print(f"Comparison (share={chosen} vs 0.0)\n{comparisons.round(3).to_string(index=False)}")
+
+
+def main(argv=None, root: Path = ROOT) -> None:
+    parser = argparse.ArgumentParser(description="Evaluate the R3 blind-spot budget split.")
+    parser.parse_args(argv)
+    config = yaml.safe_load((root / "configs/research.yaml").read_text(encoding="utf-8"))
+    split_budget(root, config, config["blindspot"], "research_r3")
 
 
 if __name__ == "__main__":
