@@ -83,15 +83,15 @@ Nhiều khoản rửa tiền không thuộc vụ nào: tiền bẩn được đe
 | Loại giao dịch bị sót | Chiếm | Vì sao bị sót |
 |---|:---:|---|
 | Từ tài khoản chi trả rất nhiều khoản | 33,6% | **Không phân biệt được với thông tin hiện có.** Khoản nào cũng có ít nhất một khoản sạch y hệt: cùng người gửi, người nhận, số tiền và hình thức. |
-| Chuyển khoản ACH một lần, cho người chưa từng giao dịch và với số tiền chưa từng trả | 52,8% | **Thiếu thông tin.** Mô hình học riêng cho các khoản bị sót tìm được gấp đôi khi nhớ lâu hơn 3 ngày, nhưng mới là 20 trong 2.051 khoản. |
+| Chuyển khoản ACH một lần, cho người chưa từng giao dịch và với số tiền chưa từng trả | 52,8% | **Thiếu thông tin.** Mô hình học riêng cho các khoản bị sót tìm được gấp đôi khi nhớ lâu hơn 3 ngày, nhưng xem 500 giao dịch mới trúng 20 khoản loại này, trên tổng số 2.051. |
 | Còn lại | 13,6% | **Quá hiếm.** Khoảng 15.000 giao dịch mới có một. |
 
 *Số trên HI-Medium, với 100 lượt xem mỗi ngày trong 5 ngày. ACH là hình thức chuyển khoản giữa các ngân hàng ở Mỹ.*
 
 **Hai điều rút ra:**
 
-- **Đổi mô hình chưa phải việc nên làm trước.** Một mô hình được học cả đáp án của phần lớn giao dịch trong chính 5 ngày đó cũng chỉ tìm được 30 trong 3.888 khoản, gần như bằng mức trung bình 29 khoản khi chỉ học từ quá khứ. Cái thiếu là thông tin, ví dụ nguồn gốc của số tiền.
-- **Khi ít lượt xem, mỗi tài khoản chỉ nên xem một giao dịch mỗi ngày.** Với 100 lượt, quy tắc đơn giản này giúp tìm được 334 vụ thay vì 271 trên HI-Medium, và 174 thay vì 148 trên HI-Small. Khi có nhiều lượt xem so với số vụ thì nó hết tác dụng: trên HI-Small là từ 200 lượt, trên LI-Small (chỉ có 84 vụ) là từ 100 lượt.
+- **Nên tìm thêm thông tin trước khi chỉnh mô hình.** Một mô hình được học cả đáp án của phần lớn giao dịch trong chính 5 ngày đó cũng chỉ tìm được 30 trong 3.888 khoản. Năm lần chạy chỉ học từ quá khứ tìm được từ 23 đến 35 khoản, tức là ngang nhau. Cái thiếu nhiều khả năng là thông tin, ví dụ nguồn gốc của số tiền. Phần này mới thử với XGBoost, chưa thử mạng đồ thị.
+- **Khi ít lượt xem, mỗi tài khoản chỉ nên xem một giao dịch mỗi ngày.** Với 100 lượt, quy tắc đơn giản này giúp tìm được 334 vụ thay vì 271 trên HI-Medium, và 174 thay vì 148 trên HI-Small. Khi có nhiều lượt xem so với số vụ thì không nên dùng: trên HI-Small, nó làm mất 7% số vụ ở 200 lượt và 13% ở 500 lượt. Trên LI-Small (chỉ có 84 vụ), nó gần như hết tác dụng từ 100 lượt.
 
 Chi tiết nằm trong [báo cáo về các khoản bị bỏ sót](docs/none.md).
 

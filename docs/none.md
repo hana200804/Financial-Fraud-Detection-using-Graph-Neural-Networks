@@ -1,11 +1,11 @@
 # Vì sao FinGuard bỏ sót các giao dịch rửa tiền ngoài vụ?
 
-**Trả lời ngắn:** phần lớn là vì thiếu thông tin, khoảng một phần ba thì không tách được, còn đổi mô hình chỉ giúp thêm chút ít. Kết quả giống nhau trên HI-Small và HI-Medium, hai bộ dữ liệu ngân hàng mô phỏng của IBM. Bộ sau có nhiều giao dịch mỗi ngày hơn khoảng 4 lần.
+**Trả lời ngắn:** phần lớn nhiều khả năng là vì thiếu thông tin, còn khoảng một phần ba thì không tách được. Cho cùng loại mô hình học thêm nhãn cũng chỉ giúp chút ít. Kết quả giống nhau trên HI-Small và HI-Medium, hai bộ dữ liệu ngân hàng mô phỏng của IBM. Bộ sau có nhiều giao dịch mỗi ngày hơn khoảng 4 lần.
 
 - **Khoảng một phần ba không tách được.** Chúng nằm trong 15 tài khoản chi trả rất nhiều khoản. Khoản bẩn nào cũng có một khoản sạch giống hệt, và mô hình học riêng cho nhóm này chỉ xếp gần như ngẫu nhiên.
 - **Hơn một nửa thiếu thông tin.** Đây là các khoản chuyển một lần qua ACH, hệ thống thanh toán bù trừ giữa các ngân hàng ở Mỹ. Mô hình cũ chỉ nhớ 72 giờ gần nhất. Khi một mô hình phụ, học riêng để tìm `NONE`, được nhớ lâu hơn, số khoản loại này tìm được tăng hơn gấp đôi, nhưng vẫn rất ít.
 - **Phần còn lại quá hiếm.** Mô hình thấy được dấu hiệu, nhưng khoảng 15.000 giao dịch mới có một khoản cần tìm.
-- **Đổi mô hình chưa phải việc nên làm trước.** Mô hình được học cả nhãn của chính những ngày nó chấm cũng chỉ nhỉnh hơn một chút.
+- **Học thêm nhãn không gỡ được điểm mù.** Mô hình được học cả nhãn của chính những ngày nó chấm cũng chỉ nhỉnh hơn một chút. Nghiên cứu mới thử XGBoost cho nhóm này. Loại mô hình khác, như mạng đồ thị, thì chưa thử.
 
 [Phân loại trên HI-Small](../reports/none_kinds.csv) · [Phân loại trên HI-Medium](../reports/none_final_kinds.csv) · [So sánh lịch sử dài](../reports/none_final_comparisons.csv) · [Mô hình trần trên HI-Small](../reports/none_ceiling.csv) · [Mô hình trần trên HI-Medium](../reports/none_final_ceiling.csv)
 
@@ -41,7 +41,9 @@ So vị trí từng tài khoản với đường tỷ lệ chung và dải dao �
 
 ## Mô hình kém hay thiếu thông tin? (N2)
 
-Mô hình dùng trong phép thử thực tế chỉ học từ các ngày trước ngày chấm. Mô hình trần chủ ý chia các giao dịch của chính những ngày chấm thành các phần ngẫu nhiên, học trên các phần khác rồi chấm phần giữ lại. Cả hai chạy một lần, cùng seed 42. Mô hình trần có thêm nhãn từ cùng kỳ, kể cả từ những ngày sau thời điểm chấm. Phép thử này giúp đo tín hiệu trong các cột với cách học đã thử. Khi vận hành, các nhãn đó chưa có. [Giao thức](tasks/none/README.md#giao-thức) · [So sánh mô hình trần](../reports/none_ceiling.csv)
+Mô hình dùng trong phép thử thực tế chỉ học từ các ngày trước ngày chấm. Mô hình trần chủ ý chia các giao dịch của chính những ngày chấm thành các phần ngẫu nhiên, học trên các phần khác rồi chấm phần giữ lại. Cả hai chạy một lần, cùng seed 42. Mô hình trần có thêm nhãn từ cùng kỳ, kể cả từ những ngày sau thời điểm chấm. Phép thử này giúp đo tín hiệu trong các cột với cách học đã thử. Khi vận hành, các nhãn đó chưa có.
+
+Hai mô hình còn khác nhau ở số cây. Mô hình trần luôn dùng 200 cây. Mô hình thực tế tự dừng khi kết quả trên ngày kiểm tra thôi tăng, với `none_both` thường là khoảng 88 cây trên HI-Small và 251 cây trên HI-Medium (trung vị của 25 lần học, lấy từ log). Vì vậy phần chênh lệch không chỉ đến từ nhãn cùng kỳ, và mô hình trần không phải giới hạn trên của mọi mô hình. [Số cây trên HI-Small](../reports/none_trees.csv) · [Số cây trên HI-Medium](../reports/none_final_trees.csv) · [Giao thức](tasks/none/README.md#giao-thức) · [So sánh mô hình trần](../reports/none_ceiling.csv)
 
 AP (`average precision`) đo mức độ các khoản `NONE` tập trung ở đầu bảng xếp hạng qua nhiều ngưỡng điểm. Mỗi ô dưới đây ghi kết quả trên HI-Small theo thứ tự **chỉ học từ ngày trước / mô hình trần**.
 
@@ -54,7 +56,7 @@ AP (`average precision`) đo mức độ các khoản `NONE` tập trung ở đ�
 
 [Kết quả cùng seed](../reports/none_ceiling.csv)
 
-Với cả hai khối thông tin mới, học trong kỳ chấm chỉ đưa AP từ 0,049 lên 0,055. Ở mức rộng nhất, mô hình trần mở được 190 trong 960 khoản `NONE`. Riêng khi chỉ thêm lịch sử dài, mô hình trần còn mở được ít hơn mô hình chỉ học từ ngày trước ở cả hai mức trong bảng. Chênh lệch nhỏ này cho thấy thêm nhãn cùng kỳ vẫn để lại phần lớn điểm mù. [So sánh mô hình trần](../reports/none_ceiling.csv)
+Với cả hai khối thông tin mới, học trong kỳ chấm chỉ đưa AP từ 0,049 lên 0,055. Ở mức rộng nhất, mô hình trần mở được 190 trong 960 khoản `NONE`. Riêng khi chỉ thêm lịch sử dài, mô hình trần còn mở được ít hơn mô hình chỉ học từ ngày trước ở cả hai mức trong bảng. Chênh lệch nhỏ này cho thấy với XGBoost và các cột hiện có, thêm nhãn cùng kỳ vẫn để lại phần lớn điểm mù. [So sánh mô hình trần](../reports/none_ceiling.csv)
 
 ## Dấu vết tiền bẩn (N3)
 
@@ -77,9 +79,9 @@ Lịch sử dài giữ các giao dịch từ ngày đầu thay vì chỉ giữ 7
 
 ![Biểu đồ đường về tỷ lệ NONE tìm được theo số lượt mở mỗi ngày trên hai bộ dữ liệu](figures/none_found.png)
 
-So các đường dùng lịch sử dài với đường lịch sử ngắn ở cùng mức lượt mở, rồi so độ cao của chúng giữa hai bộ. [Lượt chạy trên HI-Small](../reports/none_runs.csv) · [Mô hình trần trên HI-Small](../reports/none_ceiling.csv) · [Lượt chạy trên HI-Medium](../reports/none_final_runs.csv) · [Mô hình trần trên HI-Medium](../reports/none_final_ceiling.csv)
+So các đường dùng lịch sử dài với đường lịch sử ngắn ở cùng mức lượt mở, rồi so độ cao của chúng giữa hai bộ. Đường trần chỉ dùng một seed, còn các đường khác là trung bình năm seed, nên có chỗ đường trần nằm thấp hơn. [Lượt chạy trên HI-Small](../reports/none_runs.csv) · [Mô hình trần trên HI-Small](../reports/none_ceiling.csv) · [Lượt chạy trên HI-Medium](../reports/none_final_runs.csv) · [Mô hình trần trên HI-Medium](../reports/none_final_ceiling.csv)
 
-Trên HI-Small, mỗi cách thêm thông tin đạt quy tắc N4 so với mô hình cũ ở mọi mức `K` khi tính cả nhóm `NONE` hoặc chỉ tính ACH một lần. Quy tắc yêu cầu tăng ít nhất 5% và cận dưới khoảng tin cậy 95% lớn hơn 0. Phần tăng tập trung ở ACH một lần: ở K = 100, loại này tăng từ 10,8 lên 30,0 khoản khi thêm lịch sử dài, còn tài khoản trả nhiều vẫn là 0 ở mọi mức. Riêng nhóm còn lại ở K = 200, cận dưới của phép so khi thêm cả hai khối làm tròn thành 0,0. CSV đánh dấu đạt vì giá trị lưu là một số dương rất nhỏ. [Giao thức](tasks/none/README.md#giao-thức) · [So sánh theo loại](../reports/none_comparisons.csv)
+Trên HI-Small, mỗi cách thêm thông tin đạt quy tắc N4 so với mô hình cũ ở mọi mức `K` khi tính cả nhóm `NONE` hoặc chỉ tính ACH một lần. Quy tắc yêu cầu tăng ít nhất 5% và cận dưới khoảng tin cậy 95% lớn hơn 0. Phần tăng tập trung ở ACH một lần: ở K = 100, loại này tăng từ 10,8 lên 30,0 khoản khi thêm lịch sử dài, còn tài khoản trả nhiều vẫn là 0 ở mọi mức. Riêng nhóm còn lại ở K = 200, phép so khi thêm cả hai khối không đạt vì cận dưới bằng đúng 0. Bản CSV đầu tiên ghi nhầm là đạt do sai số làm tròn khi cộng số lẻ. Cách tính đã được sửa, và ô đó là kết quả đạt/không đạt duy nhất bị ảnh hưởng trong các bảng. [Giao thức](tasks/none/README.md#giao-thức) · [So sánh theo loại](../reports/none_comparisons.csv)
 
 Ở K = 100, trung bình phải mở khoảng 37 giao dịch để gặp một khoản `NONE` với mô hình cũ, 14 với lịch sử dài, 16 với thông tin chủ và 14 khi có cả hai. Hai cách dùng lịch sử dài cùng tìm được 35,2 khoản ở mức này. Phép so N4 đối chiếu từng cách với mô hình cũ, nên kết quả này chưa đo được lợi ích riêng của việc thêm thông tin chủ khi đã có lịch sử dài. [Kết quả từng lần chạy](../reports/none_runs.csv) · [Các cặp so sánh](../reports/none_comparisons.csv)
 
@@ -121,7 +123,9 @@ M5 đạt với lợi ích nhỏ. Trung bình trên cả kỳ, mô hình phụ g
 
 Điều kiện M6 đã khóa chỉ xét số vụ. Cột `better` trong CSV còn xét số `NONE` nên ghi `False`. Ở K = 100, số vụ tăng từ 270,8 lên 290,4, tức 7,2%, nhưng khoảng tin cậy từ −0,8 đến +40,8 vụ nên chưa chắc chắn. Nếu chỉ đếm vụ bắt đầu từ ngày 6, mức tăng ở K = 500 còn 4,7%, dưới ngưỡng 5%. Khoảng tin cậy của phần tăng là từ +2,0 đến +40,2 vụ. Ở K = 20, 50 và 100, mô hình có lịch sử dài lần lượt chạm ít hơn 5,4, 16,0 và 12,2 vụ ngay trong ngày vụ bắt đầu. [Số vụ theo cách đếm](../reports/none_final_attempts.csv)
 
-M7 cần đọc cùng kết quả trước đó trên LI-Small, bộ chỉ có 84 vụ. Ở đó, giới hạn theo tài khoản có ích ở 20 và 50 lượt, nhưng ở 100 lượt thì gần như không đổi, 58,6 so với 57,6 vụ. Trên HI-Small, từ 200 lượt trở lên nó tìm ít vụ hơn. Lợi ích vì vậy tùy vào số vụ so với số lượt mở. [LI-Small](../reports/research_final_r2_comparisons.csv) · [HI-Small](../reports/research_r2_policies.csv)
+Hai mô hình chính được học tối đa 1.000 cây. Trên HI-Medium, `minute_life` chạm mức này mà chưa tự dừng ở 20 trong 25 lần học, còn `minute` là 3 trong 25. Mô hình có lịch sử dài vì vậy có thể chưa học xong, và phép thử chưa cho biết M6 sẽ ra sao nếu cho thêm cây. [Số cây trên HI-Medium](../reports/none_final_trees.csv)
+
+M7 cần đọc cùng kết quả trước đó trên LI-Small, bộ chỉ có 84 vụ. Ở đó, giới hạn theo tài khoản có ích ở 20 và 50 lượt, nhưng ở 100 lượt thì gần như không đổi, 58,6 so với 57,6 vụ. Trên HI-Small, nó làm mất 7% số vụ ở 200 lượt và 13% ở 500 lượt. Lợi ích vì vậy tùy vào số vụ so với số lượt mở. Giới hạn tính cho cả tài khoản gửi và tài khoản nhận. Nếu không đủ giao dịch thỏa giới hạn, các lượt còn lại được lấp theo điểm. [LI-Small](../reports/research_final_r2_comparisons.csv) · [HI-Small](../reports/research_r2_policies.csv)
 
 Trong cùng kỳ chấm, HI-Medium có khoảng gấp 4 lần số giao dịch mỗi ngày. Mở 500 lượt ở đó tương đương khoảng 125 lượt trên HI-Small nếu tính theo tỷ lệ giao dịch được mở. Để đối chiếu, mô hình phụ `none_both` tìm được 4,2% số khoản `NONE` ở K = 500 trên HI-Medium và 3,7% ở K = 100 trên HI-Small. [Quy mô HI-Small](../reports/none_kinds.csv) · [Quy mô HI-Medium](../reports/none_final_kinds.csv) · [Các lượt chạy trên HI-Small](../reports/none_runs.csv) · [Các lượt chạy trên HI-Medium](../reports/none_final_runs.csv)
 
@@ -132,6 +136,8 @@ Trong cùng kỳ chấm, HI-Medium có khoảng gấp 4 lần số giao dịch m
 - Phép thử biết chủ tài khoản trên mọi ngân hàng. Một ngân hàng thường chỉ biết chủ các tài khoản của mình.
 - Kỳ chấm có năm ngày. Khoảng tin cậy lấy mẫu lại giao dịch hoặc vụ trong kỳ, nên chưa đo dao động giữa các kỳ khác.
 - Ngưỡng 1.000 khoản là lựa chọn của nhóm nghiên cứu. Đổi ngưỡng có thể đổi thành phần của nhóm trả nhiều.
+- Trong 15 tài khoản trả nhiều, hai tài khoản lớn nhất chiếm khoảng 60% số giao dịch ở cả hai bộ. AUC của nhóm này vì vậy chủ yếu nói về hai tài khoản đó.
+- Bản sao hợp lệ chỉ cần trùng người gửi, người nhận, số tiền và hình thức. Thời điểm chuyển có thể khác nhau.
 - Giới hạn phân biệt quan sát được chỉ áp dụng cho các cột và mô hình đã thử. Dữ liệu về nguồn tiền hoặc thông tin điều tra khác có thể đổi kết quả.
 
 [Bài gốc của IBM](https://arxiv.org/html/2306.16424v3) · [Giao thức](tasks/none/README.md#giao-thức) · [Phạm vi của khoảng tin cậy](research.md#5-hạn-chế) · [Kết quả học riêng](../reports/none_within.csv)
@@ -139,5 +145,7 @@ Trong cùng kỳ chấm, HI-Medium có khoảng gấp 4 lần số giao dịch m
 ## Ngân hàng thật rút ra điều gì?
 
 Khi số lượt mở còn ít so với số vụ, thay đổi đơn giản nhất để thử là giới hạn mỗi tài khoản ở một giao dịch mỗi ngày trong danh sách điều tra. Trên HI-Medium, cách này chạm thêm 11–23% số vụ với ngân sách 20–100 lượt mỗi ngày. [Giới hạn theo tài khoản](../reports/none_final_cap_comparisons.csv)
+
+Cái giá là có thể mở trúng ít giao dịch rửa tiền hơn, vì mỗi tài khoản chỉ còn một lượt. Ở 100 lượt mỗi ngày trên HI-Small, số giao dịch rửa tiền mở được giảm từ 480 xuống 381 trong 500 lượt. Trên HI-Medium, số này gần như không đổi, 492 và 491. Cách này cũng không hợp khi một tài khoản dính nhiều vụ trong cùng ngày, và mới được thử với danh sách xếp vào cuối ngày. [HI-Small](../reports/research_r2_policies.csv) · [HI-Medium](../reports/none_final_cap_policies.csv)
 
 Lịch sử dài đáng thử khi có nhiều lượt mở. Kết quả cho thấy số vụ chạm được tăng ở ngân sách lớn, còn ở ngân sách thấp, phát hiện ngay ngày vụ bắt đầu giảm. Khi đánh giá trên dữ liệu của mình, ngân hàng cần đo cả hai kết quả. [So sánh số vụ](../reports/none_final_attempts.csv)
