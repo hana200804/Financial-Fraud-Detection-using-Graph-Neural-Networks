@@ -47,7 +47,7 @@ def load_datasets(reports: Path) -> list[tuple[str, dict[str, pd.DataFrame]]]:
 
     datasets = [("HI-Small", read_group("none_"))]
     if not any((reports / f"none_final_{name}.csv").is_file() for name in TABLES):
-        print("Chưa có dữ liệu HI-Medium (reports/none_final_*.csv); chỉ vẽ khung HI-Small.")
+        print("No reports/none_final_*.csv yet, drawing HI-Small only")
         return datasets
     return [*datasets, ("HI-Medium", read_group("none_final_"))]
 
@@ -85,12 +85,14 @@ def _spread_positions(values: np.ndarray, min_gap: float, lower: float, upper: f
     pos[order] = np.clip(placed, lower, upper)
     return pos
 
+
 def _log_ticks(lo: float, hi: float) -> list[int]:
     decades = range(int(np.floor(np.log10(max(lo, 1)))), int(np.ceil(np.log10(max(hi, 1)))) + 1)
     ticks = [m * 10 ** d for d in decades for m in (1, 2, 5) if lo <= m * 10 ** d <= hi]
     if len(ticks) > 5:
         ticks = [m * 10 ** d for d in decades for m in (1, 3) if lo <= m * 10 ** d <= hi]
     return ticks or [int(round(lo)), int(round(hi))]
+
 
 def _panels(n: int, size_one: tuple[float, float], size_two: tuple[float, float], sharey: bool = False):
     fig, axes = plt.subplots(1, n, sharey=sharey, figsize=size_one if n == 1 else size_two, layout="constrained")
@@ -170,6 +172,8 @@ def plot_found(datasets: list[tuple[str, dict[str, pd.DataFrame]]], output: Path
             ax.plot(ks, ceil_means.loc[run], color=color, linestyle="--", linewidth=1.2, alpha=0.85, zorder=2)
             tags.append((float(ceil_means.loc[run].iloc[-1]), label, color, "normal"))
         for run, (color, marker, line, lw) in RUN_STYLES.items():
+            if run_means.loc[run].isna().all():  # HI-Medium has no none_owner run
+                continue
             ax.plot(ks, run_means.loc[run], color=color, marker=marker, linestyle=line, linewidth=lw, markersize=5.5, zorder=3)
             tags.append((float(run_means.loc[run].iloc[-1]), LABELS[run], color, "bold"))
         ys = _spread_positions(np.array([t[0] for t in tags]), min_gap=ymax * 0.075, lower=ymax * 0.025, upper=ymax * 0.96)
