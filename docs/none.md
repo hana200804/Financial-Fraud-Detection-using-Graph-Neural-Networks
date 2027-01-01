@@ -1,6 +1,13 @@
 # Vì sao FinGuard bỏ sót các giao dịch rửa tiền ngoài vụ?
 
-Trên cả hai bộ mô phỏng, lý do bỏ sót giao dịch rửa tiền ngoài các vụ được mô tả tùy vào loại giao dịch. Khoảng một phần ba đến từ các tài khoản chi trả lớn, và mô hình học riêng gần như xếp ngẫu nhiên với các cột đang có. Hơn một nửa là các khoản chuyển qua hệ thống thanh toán bù trừ (ACH) một lần, và việc thêm lịch sử dài giúp mô hình phụ tìm gần gấp đôi số khoản ngoài vụ trên HI-Medium, dù vẫn tìm được rất ít. Nhóm còn lại có dấu hiệu phân biệt nhưng quá hiếm. Ngay cả mô hình học trên chính kỳ chấm cũng chỉ nhỉnh hơn một chút, nên ưu tiên cải thiện thông tin đầu vào. [Phân loại trên HI-Small](../reports/none_kinds.csv) · [Phân loại trên HI-Medium](../reports/none_final_kinds.csv) · [So sánh lịch sử dài](../reports/none_final_comparisons.csv) · [Mô hình trần trên HI-Small](../reports/none_ceiling.csv) · [Mô hình trần trên HI-Medium](../reports/none_final_ceiling.csv)
+**Trả lời ngắn:** phần lớn là vì thiếu thông tin, khoảng một phần ba thì không tách được, còn đổi mô hình chỉ giúp thêm chút ít. Kết quả giống nhau trên hai bộ dữ liệu mô phỏng, HI-Small và HI-Medium.
+
+- **Khoảng một phần ba không tách được.** Chúng nằm trong 15 tài khoản chi trả rất nhiều khoản. Khoản bẩn nào cũng có một khoản sạch giống hệt, và mô hình học riêng cho nhóm này chỉ xếp gần như ngẫu nhiên.
+- **Hơn một nửa thiếu thông tin.** Đây là các khoản chuyển một lần qua ACH, hệ thống thanh toán bù trừ giữa các ngân hàng ở Mỹ. Khi mô hình nhớ lâu hơn 72 giờ, số tìm được tăng ít nhất gấp đôi, nhưng vẫn rất ít.
+- **Phần còn lại quá hiếm.** Mô hình thấy được dấu hiệu, nhưng khoảng 15.000 giao dịch mới có một khoản cần tìm.
+- **Đổi mô hình chưa phải việc nên làm trước.** Mô hình được học cả nhãn của chính những ngày nó chấm cũng chỉ nhỉnh hơn một chút.
+
+[Phân loại trên HI-Small](../reports/none_kinds.csv) · [Phân loại trên HI-Medium](../reports/none_final_kinds.csv) · [So sánh lịch sử dài](../reports/none_final_comparisons.csv) · [Mô hình trần trên HI-Small](../reports/none_ceiling.csv) · [Mô hình trần trên HI-Medium](../reports/none_final_ceiling.csv)
 
 ## Nhóm `NONE` là gì?
 
@@ -113,6 +120,8 @@ Cấu hình và điều kiện đạt được khóa trước khi tải HI-Mediu
 M5 đạt với lợi ích nhỏ. Trung bình trên cả kỳ, mô hình phụ giúp mở thêm 1,6 khoản `NONE` và hàng đợi chạm ít hơn 10,4 vụ. [Chia lượt mở](../reports/none_final_split_comparisons.csv)
 
 Điều kiện M6 đã khóa chỉ xét số vụ. Cột `better` trong CSV còn xét số `NONE` nên ghi `False`. Nếu chỉ đếm vụ bắt đầu từ ngày 6, mức tăng ở K = 500 còn 4,7%, dưới ngưỡng 5%. Khoảng tin cậy của phần tăng là từ +2,0 đến +40,2 vụ. Ở K = 20, 50 và 100, mô hình có lịch sử dài lần lượt chạm ít hơn 5,4, 16,0 và 12,2 vụ ngay trong ngày vụ bắt đầu. [Số vụ theo cách đếm](../reports/none_final_attempts.csv)
+
+M7 cần đọc cùng kết quả trước đó trên LI-Small, bộ chỉ có 84 vụ. Ở đó, giới hạn theo tài khoản có ích ở 20 và 50 lượt, nhưng ở 100 lượt thì gần như không đổi, 58,6 so với 57,6 vụ. Lợi ích vì vậy tùy vào số vụ so với số lượt mở. [LI-Small](../reports/research_final_r2_comparisons.csv)
 
 Trong cùng kỳ chấm, HI-Medium có khoảng gấp 4 lần số giao dịch mỗi ngày. Mở 500 lượt ở đó tương đương khoảng 125 lượt trên HI-Small nếu tính theo tỷ lệ giao dịch được mở. Để đối chiếu, mô hình phụ `none_both` tìm được 4,2% số khoản `NONE` ở K = 500 trên HI-Medium và 3,7% ở K = 100 trên HI-Small. [Quy mô HI-Small](../reports/none_kinds.csv) · [Quy mô HI-Medium](../reports/none_final_kinds.csv) · [Các lượt chạy trên HI-Small](../reports/none_runs.csv) · [Các lượt chạy trên HI-Medium](../reports/none_final_runs.csv)
 
