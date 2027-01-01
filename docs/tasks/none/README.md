@@ -130,8 +130,8 @@ HI-Medium có 32 triệu giao dịch trong 16 ngày theo bài gốc, tức mỗi
 | 2 | Giải phẫu nhóm `NONE` (N1, N3, bản sao) | `none-anatomy` | Gemini | [gemini-anatomy.md](gemini-anatomy.md) |
 | 2 | Mức trần, so sánh, chia lượt mở (N2, N4, N5) | `none-evaluate` | Claude | (file này) |
 | 3 | Chạy trên Colab, khóa và mở HI-Medium (N6) | `none-final` | Claude | (file này) |
-| 4 | Hình | `none-figures` | Gemini | viết sau khi có số liệu |
-| 4 | Báo cáo | `none-report` | Codex | viết sau khi có số liệu |
+| 4 | Hình | `none-figures` | Gemini | [gemini-figures.md](gemini-figures.md) |
+| 4 | Báo cáo | `none-report` | Codex | [codex-report.md](codex-report.md) |
 
 Ba phần của đợt 2 chạy song song vì chỉ nói chuyện với nhau qua hợp đồng dữ liệu ở trên.
 
