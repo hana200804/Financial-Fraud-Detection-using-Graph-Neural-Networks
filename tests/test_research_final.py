@@ -105,3 +105,24 @@ def test_the_locked_procedure_runs_once_in_its_own_workspace(repository):
     shutil.rmtree(root / "data")  # A new machine that has the committed results
     with pytest.raises(SystemExit, match="only once"):
         research_final.main([], root=root)
+
+
+def test_an_interrupted_run_stops_when_any_other_configuration_file_changed(repository):
+    root, git, steps = repository
+    git("add", "-A")
+    git("commit", "-q", "-m", "lock")
+    research_final.main([], root=root)
+    steps.clear()
+    (root / "scripts/keep.txt").write_text("a technical fix", encoding="utf-8")
+    git("commit", "-aqm", "fix the code")
+    research_final.main([], root=root)  # The protocol allows technical fixes
+    assert steps
+
+    steps.clear()
+    (root / "configs/evaluation.yaml").write_text("seeds: [99]", encoding="utf-8")
+    git("commit", "-aqm", "other seeds")
+    with pytest.raises(SystemExit, match="another configuration"):
+        research_final.main([], root=root)
+    assert steps == []
+    seeds = (root / "data/processed/final/configs/evaluation.yaml").read_text(encoding="utf-8")
+    assert yaml.safe_load(seeds) == {"seeds": [42]}
