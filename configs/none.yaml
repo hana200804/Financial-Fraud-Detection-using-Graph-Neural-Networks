@@ -4,11 +4,13 @@
 # The payer already made more than this many payments since day 1.
 big_payer: 1000
 
+runs: [minute, none, minute_life, none_life, minute_owner, none_owner, minute_both, none_both]
+
 # One seed, trained and tested on the same scored days on purpose: how much can these columns tell at all?
 ceiling: {seed: 42, folds: 5, trees: 200, max_depth: 6}
 
 # A model of its own inside each kind, next to the same model on shuffled labels.
-within: {seed: 42, folds: 5, trees: 100, max_depth: 4}
+within: {seed: 42, folds: 5, trees: 100, max_depth: 4, shuffles: 5}
 
 # Pairs are a - b, counted in NONE transactions. Only the secondary model is meant to find them.
 comparisons:
