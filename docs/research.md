@@ -127,7 +127,19 @@ Ngày 9 cho thấy chênh lệch AP có thể lớn dù số vụ tìm được 
 
 `cap` mức 1 áp trần theo từng ngày. Phương án này đứng đầu theo số vụ trên cả kỳ (173,8 so với 147,6 khi xếp theo điểm) và trên ngày xác nhận (93,8 so với 76,0). Đây là quan sát sau khi xem kết quả HI-Small và là phương án đem sang R6. Với phương án đã chọn `cap_memory` mức 1, trên ngày xác nhận, hiệu đổi dấu ở ngân sách 200 và 500 lượt mở, lần lượt là −21,0 và −42,2 vụ. [Các cách chọn hàng đợi](../reports/research_r2_policies.csv) · [So sánh R2](../reports/research_r2_comparisons.csv)
 
-Trần theo từng ngày tăng ít vụ hơn khi thử trên LI-Small và chưa đạt tiêu chí tốt hơn. [Kết quả R6](#r6-kiểm-chứng-trên-li-small)
+Trần theo từng ngày tăng ít vụ hơn khi thử trên LI-Small và chưa đạt tiêu chí tốt hơn ở mức 100 lượt. [Kết quả R6](#r6-kiểm-chứng-trên-li-small)
+
+**Khi lượt mở ít hơn 100.** Trần theo từng ngày tìm nhiều vụ hơn trên cả hai bộ khi mỗi ngày chỉ mở 20 hoặc 50 giao dịch. Trên LI-Small, cả hai mức này đạt đủ ba điều kiện "tốt hơn". Từ 200 lượt trở lên, lợi ích biến mất trên LI-Small và đảo chiều trên HI-Small. Giả thuyết đã khóa chỉ nói về mức 100, nên bảng dưới là thăm dò. [HI-Small](../reports/research_r2_policies.csv) · [LI-Small](../reports/research_final_r2_comparisons.csv)
+
+| Lượt mở mỗi ngày | HI-Small, trần / xếp theo điểm | LI-Small, trần / xếp theo điểm | LI-Small, hiệu [KTC 95%] |
+| ---: | ---: | ---: | --- |
+| 20 | 68,0 / 56,6 | 39,6 / 29,6 | +10,0 [+6,6 đến +13,6] |
+| 50 | 124,8 / 100,8 | 52,4 / 49,0 | +3,4 [+1,2 đến +5,8] |
+| 100 | 173,8 / 147,6 | 58,6 / 57,6 | +1,0 [−0,2 đến +2,2] |
+| 200 | 198,4 / 213,2 | 63,8 / 63,4 | +0,4 [−1,6 đến +2,2] |
+| 500 | 220,6 / 254,6 | 72,0 / 72,2 | −0,2 [−3,4 đến +2,4] |
+
+Bảng lấy cả kỳ ngày 6–10. HI-Small không có KTC vì phép so đã khóa của R2 dành cho `cap_memory`, nhưng ở mức 20, 50 và 100 cả 5 seed đều tăng. Một cách giải thích là khi lượt mở ít, nhiều lượt đầu bảng rơi vào cùng một tài khoản. Khi lượt mở nhiều, trần lại chặn các giao dịch đáng xem của những tài khoản đã mở.
 
 ![Số vụ theo chính sách và mức trần trong hai ngày xác nhận R2.](figures/research_policies.png)
 
@@ -137,7 +149,7 @@ Tỷ lệ được chọn là 5%. Trong các ngày xác nhận, số `NONE` tăn
 
 ![Hai chỉ số của R3 trên ngày xác nhận. Số vụ giảm khi dành thêm lượt cho mô hình phụ.](figures/research_blindspot.png)
 
-Bỏ hình thức thanh toán làm số vụ giảm 1,2 (−0,8%) ở mức ngân sách chính. KTC trong bảng vẫn cho phép mức giảm lớn hơn ước tính này. AP trung bình giảm từ 0,482 xuống 0,345. Hình thức thanh toán ảnh hưởng rõ hơn đến AP so với số vụ chạm được trong hàng đợi. [So sánh hình thức thanh toán](../reports/research_format_comparisons.csv) · [AP từng ngày](../reports/research_format_daily.csv)
+Bỏ hình thức thanh toán làm số vụ giảm 1,2 (−0,8%) ở mức ngân sách chính. KTC trong bảng vẫn cho phép mức giảm lớn hơn ước tính này. AP trung bình giảm từ 0,482 xuống 0,345. Ở mức 100 lượt, hình thức thanh toán ảnh hưởng rõ hơn đến AP so với số vụ chạm được. Ở mức 200 và 500 lượt, số vụ giảm rõ: −15,4 (KTC từ −23,4 đến −7,6) và −25,6 (KTC từ −34,6 đến −16,8). [So sánh hình thức thanh toán](../reports/research_format_comparisons.csv) · [AP từng ngày](../reports/research_format_daily.csv)
 
 Trên LI-Small, bỏ hình thức thanh toán làm giảm rõ số vụ tìm được. [Kết quả R6](#r6-kiểm-chứng-trên-li-small)
 
@@ -162,7 +174,7 @@ Lượt thử GNN so 8 cấu hình bằng một seed, chọn cấu hình có AP 
 
 ### R5. Nhãn về trễ và phản hồi có chọn lọc
 
-Với nhãn trễ một ngày, mức tăng số vụ ở ngân sách chính là 3,3%, dưới ngưỡng của giao thức. Với nhãn trễ ba ngày, tổng số vụ gần mức `minute`, nhưng ngày 6 chỉ tìm được 27,6 vụ so với 49,2. Cập nhật từ nhãn đã xem cho kết quả sát `frozen`. Dành lượt mở ngẫu nhiên làm giảm số vụ tìm được so với chỉ mở theo điểm ở mức ngân sách chính. [So sánh R5](../reports/research_r5_comparisons.csv) · [R5 theo ngày](../reports/research_r5_daily.csv)
+Với nhãn trễ một ngày, mức tăng số vụ ở ngân sách chính là 3,3%, dưới ngưỡng của giao thức. Với nhãn trễ ba ngày, tổng số vụ gần mức `minute`, nhưng ngày 6 chỉ tìm được 27,6 vụ so với 49,2. Ở các mức 50, 200 và 500 lượt, trễ ba ngày làm mất từ 6% đến 9% số vụ và KTC đều nằm dưới 0. Cập nhật từ nhãn đã xem cho kết quả sát `frozen` ở mức 100 lượt, nhưng ít hơn 7,8 vụ ở mức 50 (KTC từ −14,0 đến −2,2). Dành lượt mở ngẫu nhiên làm giảm số vụ tìm được so với chỉ mở theo điểm ở mức ngân sách chính. [So sánh R5](../reports/research_r5_comparisons.csv) · [R5 theo ngày](../reports/research_r5_daily.csv)
 
 `full` tìm ít hơn `frozen` 13,0 vụ ở K = 100. Ở K = 500, `full` tìm thêm 11,2 vụ với KTC 95% từ +3,8 đến +18,6, nhưng mức tăng 4,6% vẫn dưới ngưỡng của giao thức. Giá trị của việc cập nhật trong phép thử này phụ thuộc vào số lượt mở. [So sánh R5](../reports/research_r5_comparisons.csv)
 
@@ -240,7 +252,9 @@ Trong ngoặc là KTC 95% của hiệu số vụ. Hướng của các kết lu�
 
 **Điều lặp lại trên cả hai bộ.** Với 100 lượt mở mỗi ngày, hàng đợi theo điểm XGBoost có lịch sử từng phút tìm ít nhất gấp đôi số vụ so với chấm chỉ bằng thông tin của giao dịch. Đây là cách xếp hàng có bằng chứng nhất quán nhất trong các phép so đã khóa. GNN đã thử và cách ghép điểm chưa đạt tiêu chí tốt hơn XGBoost. Dành 5% lượt mở cho mô hình phụ vẫn chưa giải được điểm mù `NONE`.
 
-**Điều phụ thuộc bộ dữ liệu.** Trên HI-Small, số vụ khi chấm từng phút gần với chấm cuối ngày, bỏ hình thức thanh toán ít ảnh hưởng đến số vụ và trần theo tài khoản cho kết quả thăm dò khả quan. Trên LI-Small, cả ba nhận xét đó đều không đạt điều kiện đã khóa. Cập nhật bằng đủ nhãn tìm ít vụ hơn mô hình giữ nguyên trên HI-Small và nhiều vụ hơn trên LI-Small, cùng ở ngân sách chính. Giữ kín LI-Small giúp thấy rằng ba trong bảy giả thuyết không đạt và hướng chênh lệch số vụ của một giả thuyết khác đã đảo chiều.
+**Điều phụ thuộc bộ dữ liệu.** Các nhận xét sau đều ở mức 100 lượt mỗi ngày. Trên HI-Small, số vụ khi chấm từng phút gần với chấm cuối ngày, bỏ hình thức thanh toán ít ảnh hưởng đến số vụ và trần theo tài khoản cho kết quả thăm dò khả quan. Trên LI-Small, cả ba nhận xét đó đều không đạt điều kiện đã khóa. Cập nhật bằng đủ nhãn tìm ít vụ hơn mô hình giữ nguyên trên HI-Small và nhiều vụ hơn trên LI-Small, cùng ở ngân sách chính. Giữ kín LI-Small giúp thấy rằng ba trong bảy giả thuyết không đạt và hướng chênh lệch số vụ của một giả thuyết khác đã đảo chiều.
+
+**Điều phụ thuộc số lượt mở.** Trần một lượt mỗi tài khoản trong ngày giúp trên cả hai bộ khi chỉ có 20 hoặc 50 lượt, rồi mất tác dụng từ 200 lượt. Ngược lại, tác hại của việc bỏ hình thức thanh toán trên HI-Small chỉ hiện rõ từ 200 lượt. Đây là quan sát ngoài giả thuyết đã khóa.
 
 **Điều chưa biết.** Kết quả trên hai bộ mô phỏng chưa cho biết hàng đợi sẽ hoạt động ra sao với dữ liệu ngân hàng thật, điều tra viên có dựng được cả vụ sau lượt mở hay mức ngân sách tương đối có giải thích sự đảo chiều khi cập nhật mô hình.
 

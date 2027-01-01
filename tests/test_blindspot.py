@@ -9,6 +9,19 @@ from scripts import research_blindspot
 SEEDS = [42, 123]
 
 
+def _opened(period, tx_id, primary, secondary, k, share):
+    """Rows the script opens, as a mask."""
+    days = np.unique(period).tolist()
+    top_primary, top_secondary = (
+        research_blindspot._top_indices_by_day(period, review_rank(period, tx_id, score), days, k)
+        for score in (primary, secondary)
+    )
+    mask = np.zeros(len(period), dtype=bool)
+    for day in days:
+        mask[research_blindspot._split_day(top_primary[day], top_secondary[day], k, share)] = True
+    return mask
+
+
 def _naive_allocate_day(tx_id, primary_score, secondary_score, k, share):
     n_sec = research_blindspot.secondary_budget(k, share)
     n_pri = k - n_sec
@@ -44,18 +57,18 @@ def test_hand_calculated_split_with_overlap_and_tie_breaking():
 
     # K=4, s=0.5 -> n=2 secondary, K-n=2 primary.
     # Primary opens {10, 20}. Secondary skips 10 (opened), takes 50, skips 20 (opened), takes 60.
-    mask_half = research_blindspot.allocate_reviews(period, tx_id, primary, secondary, k=4, share=0.5)
+    mask_half = _opened(period, tx_id, primary, secondary, k=4, share=0.5)
     assert set(tx_id[mask_half]) == {10, 20, 50, 60}
 
     # K=5, s=0.05 -> n=max(1, round(0.25))=1 secondary, K-n=4 primary.
     # Primary opens {10, 20, 30, 40}. Secondary skips 10 (opened), takes 50.
-    mask_floor = research_blindspot.allocate_reviews(period, tx_id, primary, secondary, k=5, share=0.05)
+    mask_floor = _opened(period, tx_id, primary, secondary, k=5, share=0.05)
     assert set(tx_id[mask_floor]) == {10, 20, 30, 40, 50}
 
     # s=0 -> primary only {10, 20, 30, 40}; s=1 -> secondary only {10, 50, 20, 60}.
-    mask_zero = research_blindspot.allocate_reviews(period, tx_id, primary, secondary, k=4, share=0.0)
+    mask_zero = _opened(period, tx_id, primary, secondary, k=4, share=0.0)
     assert set(tx_id[mask_zero]) == {10, 20, 30, 40}
-    mask_one = research_blindspot.allocate_reviews(period, tx_id, primary, secondary, k=4, share=1.0)
+    mask_one = _opened(period, tx_id, primary, secondary, k=4, share=1.0)
     assert set(tx_id[mask_one]) == {10, 50, 20, 60}
 
 
@@ -77,7 +90,7 @@ def test_random_split_invariants_and_zero_share_matches_primary():
 
     for k in (1, 3, 10, 25):
         for share in (0.0, 0.05, 0.1, 0.2, 0.5, 1.0):
-            mask = research_blindspot.allocate_reviews(periods, tx_id, primary, secondary, k=k, share=share)
+            mask = _opened(periods, tx_id, primary, secondary, k=k, share=share)
             for day, size in day_sizes.items():
                 dmask = periods == day
                 assert int(mask[dmask].sum()) == min(k, size)

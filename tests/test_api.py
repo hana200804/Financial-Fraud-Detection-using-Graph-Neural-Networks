@@ -183,6 +183,15 @@ def test_invalid_batch_returns_422(client, ids):
     assert client.post("/predict", json={"tx_ids": ids}).status_code == 422
 
 
+@pytest.mark.parametrize("value", ["NaN", "Infinity", '"\\ud800"'])
+def test_values_that_json_cannot_repeat_return_422(client, value):
+    response = client.post(
+        "/predict", content=f'{{"tx_ids": [{value}]}}', headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "tx_ids", 0]
+
+
 def test_missing_transactions_are_listed(client):
     response = client.post("/predict", json={"tx_ids": [20, 999, 998]})
     assert response.status_code == 404

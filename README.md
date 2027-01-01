@@ -63,7 +63,7 @@ Mọi thử nghiệm được làm trên bộ HI-Small trước. Sau đó, các 
 | Thay XGBoost bằng GNN có hơn không? | 134 so với 148 | 51 so với 58 | Không, với cấu hình GNN đã thử |
 | Chấm ngay khi giao dịch đến có thua chờ tới cuối ngày không? | 148 so với 148 | 58 so với 62 | Chưa rõ, có thể mất một ít |
 | Cập nhật mô hình mỗi ngày có hơn giữ nguyên không? | 149 so với 162 | 56 so với 50 | Hai bộ trả lời ngược nhau |
-| Bỏ thông tin hình thức thanh toán có sao không? | 146 so với 148 | 41 so với 58 | Tùy bộ: LI-Small mất 28% số vụ |
+| Bỏ thông tin hình thức thanh toán có sao không? | 146 so với 148 | 41 so với 58 | Tùy bộ: LI-Small mất 28% số vụ, HI-Small chỉ mất rõ khi xem từ 200 giao dịch |
 
 **Hai điều rút ra:**
 

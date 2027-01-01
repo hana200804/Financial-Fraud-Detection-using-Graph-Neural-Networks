@@ -5,6 +5,8 @@ from time import perf_counter
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictInt, field_validator
 
 from finguard.api.store import Store
@@ -198,6 +200,12 @@ def create_app(serving_dir: Path, live_dir: Path | None = None) -> FastAPI:
         yield
 
     application = FastAPI(title="FinGuard", lifespan=lifespan)
+
+    @application.exception_handler(RequestValidationError)
+    def invalid_request(request: Request, error: RequestValidationError):
+        # The default answer repeats the input, and NaN or broken Unicode cannot be written as JSON.
+        detail = [{key: item[key] for key in ("type", "loc", "msg")} for item in error.errors()]
+        return JSONResponse({"detail": detail}, status_code=422)
 
     @application.get("/health", response_model=Health)
     def health(store: ServingStore):

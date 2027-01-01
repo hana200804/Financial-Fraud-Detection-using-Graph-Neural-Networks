@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p logs reports
-stage="${1:?usage: colab/research.sh r1|r2|r3|r4|r5|format|final|final_gnn}"
+stage="${1:?usage: colab/research.sh r1|r2|r3|r4|r5|format|final|final_gnn|new_attempts}"
 export PYTHONUNBUFFERED=1
 
 git diff --quiet HEAD -- configs/research.yaml || {
@@ -62,6 +62,9 @@ final)
 final_gnn)
     python scripts/research_final.py --gnn | tee -a logs/research_final_gnn.txt
     ;;
+new_attempts)
+    python scripts/research_new_attempts.py | tee logs/research_new_attempts.txt
+    ;;
 format)
     train minute minute_noformat
     python scripts/research_evaluate.py format | tee logs/research_format_evaluate.txt
@@ -73,5 +76,5 @@ format)
 esac
 
 rm -f "research_$stage.zip"
-zip -qr "research_$stage.zip" reports/research_"${stage%_gnn}"_* logs/research_*
+zip -qr "research_$stage.zip" reports/research_"${stage%_gnn}"* logs/research_*
 echo "== DONE $stage"
