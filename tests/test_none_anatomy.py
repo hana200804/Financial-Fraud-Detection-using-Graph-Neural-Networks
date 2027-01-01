@@ -423,6 +423,14 @@ def test_main_end_to_end_matches_direct_reference(capsys):
             assert r["with_trail"] == exp_with
             assert r["share"] == pytest.approx(exp_share)
 
+        # The split by kind covers the same rows and adds up to the table above.
+        by_kind = pd.read_csv(reports / "none_trail_kinds.csv")
+        rows = by_kind.groupby(["kind", "group"])["rows"].first()
+        pd.testing.assert_series_equal(rows, kinds_df.set_index(["kind", "group"])["rows"].sort_index())
+        total = by_kind.groupby(["trail", "group"])["with_trail"].sum()
+        pd.testing.assert_series_equal(total, trail_df.set_index(["trail", "group"])["with_trail"].sort_index())
+        assert by_kind.loc[by_kind["kind"].eq("big_payer"), "with_trail"].sum() > 0
+
         # Spot-check big payers table directly (payers 1 and 2 have kind == big_payer on scored days).
         bp_by_payer = bp_df.set_index("payer")
         assert bp_by_payer.loc[1, "owner_kind"] == "Corporation"
