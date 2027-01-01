@@ -1,0 +1,29 @@
+name: none-explore
+on:
+  push:
+    branches: [none-explore]
+permissions:
+  contents: read
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [describe, minute, none, minute_cases, none_cases, cv, cv_account]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
+      - run: pip install "torch==2.14.1" --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -c constraints.txt -e ".[dev]"
+      - run: python scripts/replay_prepare.py
+      - run: python scripts/none_explore.py ${{ matrix.part }}
