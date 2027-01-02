@@ -91,7 +91,7 @@ Nhiều khoản rửa tiền không thuộc vụ nào: tiền bẩn được đe
 **Ba điều rút ra:**
 
 - **Nên tìm thêm thông tin trước khi chỉnh mô hình.** Một mô hình được học cả đáp án của phần lớn giao dịch trong chính 5 ngày đó cũng chỉ tìm được 30 trong 3.888 khoản. Năm lần chạy chỉ học từ quá khứ tìm được từ 23 đến 35 khoản, tức là ngang nhau. Cái thiếu nhiều khả năng là thông tin, ví dụ nguồn gốc của số tiền.
-- **Đổi sang mạng đồ thị (GNN) cũng không hơn.** Trên HI-Small, khi có cùng thông tin và 100 lượt xem mỗi ngày, GNN và XGBoost đều tìm được khoảng 35 trong 960 khoản. Khi cả hai được nhớ lâu hơn và biết chủ tài khoản, số tìm được tăng hơn gấp đôi. Phép thử GNN này chưa được kiểm tra lại trên bộ khác.
+- **Chưa thấy đổi sang mạng đồ thị (GNN) giúp thêm.** Trên HI-Small, với cùng nguồn dữ liệu và 100 lượt xem mỗi ngày, GNN và XGBoost đều tìm được khoảng 35 trong 960 khoản. Khoảng tin cậy còn rộng nên chưa thể nói hai bên bằng nhau, và phép thử này chưa được kiểm tra lại trên bộ khác.
 - **Khi ít lượt xem, mỗi tài khoản chỉ nên xem một giao dịch mỗi ngày.** Với 100 lượt, quy tắc đơn giản này giúp tìm được 334 vụ thay vì 271 trên HI-Medium, và 174 thay vì 148 trên HI-Small. Khi có nhiều lượt xem so với số vụ thì không nên dùng: trên HI-Small, nó làm mất 7% số vụ ở 200 lượt và 13% ở 500 lượt. Trên LI-Small (chỉ có 84 vụ), nó gần như hết tác dụng từ 100 lượt.
 
 Chi tiết nằm trong [báo cáo về các khoản bị bỏ sót](docs/none.md).

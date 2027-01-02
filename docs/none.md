@@ -6,7 +6,7 @@
 - **Hơn một nửa thiếu thông tin.** Đây là các khoản chuyển một lần qua ACH, hệ thống thanh toán bù trừ giữa các ngân hàng ở Mỹ. Mô hình cũ chỉ nhớ 72 giờ gần nhất. Khi một mô hình phụ, học riêng để tìm `NONE`, được nhớ lâu hơn, số khoản loại này tìm được tăng hơn gấp đôi, nhưng vẫn rất ít.
 - **Phần còn lại quá hiếm.** Mô hình thấy được dấu hiệu, nhưng khoảng 15.000 giao dịch mới có một khoản cần tìm.
 - **Học thêm nhãn không gỡ được điểm mù.** Mô hình được học cả nhãn của chính những ngày nó chấm cũng chỉ nhỉnh hơn một chút.
-- **Đổi sang mạng đồ thị cũng không gỡ được.** Trên HI-Small, với cùng thông tin và 100 lượt xem mỗi ngày, mạng đồ thị (GNN) tìm được trung bình 35,0 khoản, còn XGBoost 35,2. Ghép hai mô hình cũng không hơn. Phép thử này mới là thăm dò, chưa kiểm tra lại trên bộ khác.
+- **Chưa thấy đổi sang mạng đồ thị giúp thêm.** Trên HI-Small, với cùng nguồn dữ liệu và 100 lượt xem mỗi ngày, mạng đồ thị (GNN) tìm được trung bình 35,0 khoản, còn XGBoost 35,2. Ghép hai mô hình cũng không hơn. Phép thử này mới là thăm dò, chưa kiểm tra lại trên bộ khác.
 
 [Phân loại trên HI-Small](../reports/none_kinds.csv) · [Phân loại trên HI-Medium](../reports/none_final_kinds.csv) · [So sánh lịch sử dài](../reports/none_final_comparisons.csv) · [Mô hình trần trên HI-Small](../reports/none_ceiling.csv) · [Mô hình trần trên HI-Medium](../reports/none_final_ceiling.csv) · [So sánh với GNN](../reports/none_gnn_comparisons.csv)
 
@@ -134,11 +134,11 @@ Trong cùng kỳ chấm, HI-Medium có khoảng gấp 4 lần số giao dịch m
 
 Các phần trên chỉ dùng XGBoost. Phần này hỏi liệu một loại mô hình khác có tìm thêm được khoản `NONE` không. XGBoost nhận những con số về lịch sử đã tính sẵn. Mạng đồ thị (GNN) đọc thẳng các giao dịch trước đó của người gửi và người nhận, rồi đọc tiếp các giao dịch trước của những giao dịch ấy. Cách chạy, điều kiện đạt và cách đọc kết quả được chốt trước khi GNN học lần đầu trên nhóm này. [Giao thức N7](tasks/none/README.md#n7-thử-mạng-đồ-thị-cho-nhóm-none) · [Cấu hình đã khóa](../configs/none_gnn.yaml)
 
-Mỗi cặp so hai mô hình có cùng thông tin trên HI-Small, trung bình năm seed, trong 960 khoản `NONE`. Điều kiện đạt là quy tắc N4: tăng ít nhất 5% và cận dưới khoảng tin cậy 95% lớn hơn 0.
+Mỗi cặp so hai mô hình dùng cùng nguồn dữ liệu trên HI-Small, trung bình năm seed, trong 960 khoản `NONE`. Ở G1, mốc 72 giờ của GNN tính cho từng bước đọc. GNN đọc hai bước nên có thể nhìn xa tới 144 giờ, còn XGBoost chỉ tới 72 giờ. Điều kiện đạt là quy tắc N4: tăng ít nhất 5% và cận dưới khoảng tin cậy 95% lớn hơn 0.
 
 | Phép so ở K = 100 | Có GNN | XGBoost | Hiệu và khoảng tin cậy 95% | Đạt |
 | --- | ---: | ---: | --- | --- |
-| G1 · Chỉ nhớ 72 giờ | 12,8 | 13,4 | −0,6 [−6,4 đến +5,6] | Không |
+| G1 · Nhớ 72 giờ (với GNN là 72 giờ mỗi bước) | 12,8 | 13,4 | −0,6 [−6,4 đến +5,6] | Không |
 | G2 · Có thêm lịch sử dài và chủ tài khoản (câu hỏi chính) | 35,0 | 35,2 | −0,2 [−10,0 đến +9,4] | Không |
 | G3 · Ghép thứ hạng của GNN và XGBoost ở G2 | 34,4 | 35,2 | −0,8 [−6,8 đến +5,8] | Không |
 
@@ -148,13 +148,17 @@ Mỗi cặp so hai mô hình có cùng thông tin trên HI-Small, trung bình n�
 
 So hai đường bên dưới với nhau, rồi so ba đường bên trên với nhau: trong mỗi nhóm, các đường gần như chồng lên nhau. Khoảng cách lớn nằm giữa hai nhóm, tức giữa ít và nhiều thông tin. [Kết quả từng lần chạy](../reports/none_gnn_runs.csv)
 
-**Đổi sang loại mô hình này không gỡ được điểm mù.** Không phép so nào đạt, ở cả năm mức `K`. Kết quả này củng cố kết luận của N2: cái thiếu nhiều khả năng là thông tin. Khi được thêm lịch sử dài và chủ tài khoản, GNN tăng từ 12,8 lên 35,0 khoản, gần giống mức tăng của XGBoost. Nhận xét về mức tăng này được thêm sau khi xem kết quả. [So sánh và khoảng tin cậy](../reports/none_gnn_comparisons.csv)
+**Chưa thấy đổi sang loại mô hình này giúp tìm thêm.** Không phép so nào đạt, ở cả năm mức `K`. Kết quả này phù hợp với N2, phần cho rằng cái thiếu nhiều khả năng là thông tin, nhưng tự nó chưa chứng minh được điều đó. [So sánh và khoảng tin cậy](../reports/none_gnn_comparisons.csv)
 
-**Tài khoản trả nhiều vẫn như xổ số.** AUC của GNN trong nhóm này là 0,501, nằm trong khoảng 0,45–0,55 đã chốt trước (G4). Cả năm lượt đều không mở trúng khoản nào thuộc nhóm này, kể cả với 500 lượt mỗi ngày. [Kết quả từng lần chạy](../reports/none_gnn_runs.csv)
+**GNN có nhiều thông tin tìm được 35,0 khoản, GNN 72 giờ được 12,8.** Nhận xét này được thêm sau khi xem kết quả. Hai bản không chỉ khác nhau ở lịch sử dài và chủ tài khoản. Bản có nhiều thông tin còn nhận thêm các cột đếm trong 72 giờ, và hai bản có cỡ mạng, tỷ lệ mẫu học được chọn riêng. Vì vậy không thể nói mức tăng đến từ riêng phần nào. [Kết quả từng lần chạy](../reports/none_gnn_runs.csv)
 
-**Chưa thấy khác không có nghĩa là bằng nhau.** Khoảng tin cậy của G2 vẫn chứa khả năng GNN hơn 9,4 khoản, tức khoảng 27%. Dù vậy, số tìm được khi đó vẫn dưới 5% của 960 khoản. Ngược lại, ở K = 20, GNN tìm được ít hơn XGBoost: 4,6 so với 8,6 khoản, hiệu −4,0 [−7,4 đến −0,8]. AP của GNN cũng thấp hơn một chút, 0,045 so với 0,050. [So sánh và khoảng tin cậy](../reports/none_gnn_comparisons.csv) · [Kết quả từng lần chạy](../reports/none_gnn_runs.csv)
+**Với tài khoản trả nhiều, GNN cũng xếp gần như ngẫu nhiên.** AUC của nhóm này, lấy trung bình theo ngày và seed, là 0,501, nằm trong khoảng 0,45–0,55 đã chốt trước (G4). Cả năm lượt đều không mở trúng khoản nào thuộc nhóm này, kể cả với 500 lượt mỗi ngày. [Kết quả từng lần chạy](../reports/none_gnn_runs.csv)
 
-GNN được chọn trong bốn cấu hình nhỏ trên ngày 1–5, còn XGBoost giữ tham số cũ, nên bước chỉnh này nghiêng về GNN. Mạng chỉ đọc 8 giao dịch gần nhất trong mỗi danh sách của một tài khoản. Mạng lớn hơn hoặc kiểu GNN khác thì chưa thử. [Chọn cấu hình 72 giờ](../reports/none_gnn_pilot.csv) · [Chọn cấu hình có thêm thông tin](../reports/none_gnn_both_pilot.csv)
+**Chưa thấy khác không có nghĩa là bằng nhau.** Khoảng tin cậy của G2 vẫn chứa khả năng GNN hơn 9,4 khoản, tức khoảng 27%. Khoảng này chỉ lấy mẫu lại các khoản `NONE` và giữ nguyên năm ngày, năm seed. Nếu lấy mẫu lại cả ngày lẫn seed từ bảng kết quả theo ngày, khoảng rộng ra thành −13,0 đến +14,4, và kết luận vẫn như cũ. Ngay cả khi GNN hơn 14,4 khoản, nó cũng chỉ tìm được khoảng 5% trong 960 khoản. [So sánh và khoảng tin cậy](../reports/none_gnn_comparisons.csv) · [Kết quả từng lần chạy](../reports/none_gnn_runs.csv)
+
+**Ở K = 20, GNN tìm được ít hơn, nhưng chưa chắc là kém hơn.** Số tìm được là 4,6 so với 8,6, hiệu −4,0 [−7,4 đến −0,8]. Khi lấy mẫu lại cả ngày lẫn seed, khoảng thành −10,8 đến +1,2. AP của GNN cũng thấp hơn một chút, 0,045 so với 0,050. [So sánh và khoảng tin cậy](../reports/none_gnn_comparisons.csv) · [Kết quả từng lần chạy](../reports/none_gnn_runs.csv)
+
+GNN được chọn trong bốn cấu hình nhỏ trên ngày 1–5, còn XGBoost giữ tham số cũ, nên GNN có nhiều cơ hội chỉnh hơn. Dù vậy, bước chọn này khá nhiễu. Theo log, học lại cùng một cấu hình 72 giờ với cùng seed và cùng ngày cho AP 0,0146 rồi 0,0114, trong khi hai cấu hình đứng đầu chỉ chênh nhau 0,0003. Mạng chỉ đọc 8 giao dịch gần nhất trong mỗi danh sách của một tài khoản. Mạng lớn hơn hoặc kiểu GNN khác thì chưa thử. [Chọn cấu hình 72 giờ](../reports/none_gnn_pilot.csv) · [Chọn cấu hình có thêm thông tin](../reports/none_gnn_both_pilot.csv)
 
 ## Hạn chế
 

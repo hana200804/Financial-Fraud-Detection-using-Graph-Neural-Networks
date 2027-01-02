@@ -168,6 +168,7 @@ def _build_small_workspace(tmp_path: Path) -> Path:
             "bootstrap": {"samples": 200, "seed": 42},
         },
         "none": {"big_payer": 1000},
+        "evaluation": {"seeds": [42, 123]},
         "none_gnn": {
             "runs": {
                 "none_gnn": {"blocks": ["tx"], "memory": 4320},
@@ -307,13 +308,35 @@ def test_counts_kind_aucs_and_blend_match_direct_loop(tmp_path, capsys):
         assert crow["none_b"] == pytest.approx(all_means.loc[(crow["b"], crow["k"]), metric])
         assert crow["difference"] == pytest.approx(crow["none_a"] - crow["none_b"])
 
+        # Redraw the NONE transactions 200 times and read the 2.5% and 97.5% points.
+        rows = [i for i in range(len(tx)) if attempts[i] == "NONE" and crow["kind"] in ("all", kinds[i])]
+        gaps = []
+        for i in rows:
+            opened = {
+                run: sum(
+                    _direct_daily_rank(days, tx_ids, all_scores[run][col])[i] <= crow["k"]
+                    for col in ("seed_42", "seed_123")
+                )
+                for run in (crow["a"], crow["b"])
+            }
+            gaps.append(opened[crow["a"]] - opened[crow["b"]])
+        draws = np.random.default_rng(42).integers(0, len(gaps), size=(200, len(gaps)))
+        low, high = np.quantile([sum(gaps[j] for j in draw) / 2 for draw in draws], [0.025, 0.975])
+        assert (crow["low"], crow["high"]) == (pytest.approx(low), pytest.approx(high))
+        assert bool(crow["better"]) == (crow["relative"] >= 0.05 and low > 0)
+    assert set(comp_df["better"]) == {True, False}
+
     # Check G1-G4 lines printed in stdout match README rules.
     primary_comp = comp_df.query("k == 5 and kind == 'all'").set_index(["a", "b"])
     for code, a, b in (("G1", "none_gnn", "none"), ("G2", "none_gnn_both", "none_both"), ("G3", "none_blend", "none_both")):
         expected_status = "đạt" if bool(primary_comp.loc[(a, b), "better"]) else "không đạt"
         matching = [line for line in stdout.splitlines() if line.startswith(f"{code} ")]
         assert len(matching) == 1
-        assert f": {expected_status} |" in matching[0]
+        row = primary_comp.loc[(a, b)]
+        assert matching[0] == (
+            f"{code} ({a} - {b}, K=5): {expected_status} | {row['none_a']:.1f} vs {row['none_b']:.1f}, "
+            f"hiệu {row['difference']:+.1f} [{row['low']:+.1f}, {row['high']:+.1f}], {row['relative'] * 100:+.1f}%"
+        )
 
     g4_auc = runs_df.query("run == 'none_gnn_both' and period == 'all' and k == 5")["auc_big_payer"].mean()
     g4_expected = "đạt" if 0.45 <= g4_auc <= 0.55 else "không đạt"
@@ -350,6 +373,16 @@ def test_missing_seed_raises_with_filename(tmp_path, bad_run):
     pd.read_parquet(path).drop(columns=["seed_123"]).to_parquet(path, index=False)
 
     with pytest.raises(ValueError, match=rf"{bad_run}\.parquet"):
+        none_gnn_evaluate.main(root)
+
+
+def test_seed_missing_from_every_file_raises(tmp_path):
+    root = _build_small_workspace(tmp_path)
+    for run in BASE_RUNS:
+        path = root / f"data/predictions/research/{run}.parquet"
+        pd.read_parquet(path).drop(columns=["seed_123"]).to_parquet(path, index=False)
+
+    with pytest.raises(ValueError, match="seed_123"):
         none_gnn_evaluate.main(root)
 
 

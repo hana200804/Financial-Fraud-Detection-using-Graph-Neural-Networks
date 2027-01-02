@@ -21,40 +21,17 @@ KINDS = ("one_off", "big_payer", "other")
 G4_RANGE = (0.45, 0.55)
 
 
-def _seed_columns(frame: pd.DataFrame, filename: str) -> list[str]:
-    cols = list(frame.columns.drop(KEYS))
-    if not cols:
-        raise ValueError(f"{filename} has no seed columns")
-    parsed = []
-    for col in cols:
-        if not isinstance(col, str) or not col.startswith("seed_"):
-            raise ValueError(f"{filename} has invalid seed column {col!r}")
-        suffix = col.removeprefix("seed_")
-        try:
-            seed = int(suffix)
-        except ValueError as exc:
-            raise ValueError(f"{filename} has invalid seed column {col!r}") from exc
-        parsed.append((seed, col))
-    return [col for _, col in sorted(parsed)]
-
-
-def load_gnn_scores(pred_dir: Path, run_names: list[str], keys: pd.DataFrame) -> tuple[dict[str, pd.DataFrame], list[str]]:
-    """Load base score files, checking row order and matching seed columns."""
+def load_gnn_scores(pred_dir: Path, run_names: list[str], keys: pd.DataFrame, seed_cols: list[str]) -> dict[str, pd.DataFrame]:
+    """Load base score files, checking row order and that every configured seed is there."""
     scores: dict[str, pd.DataFrame] = {}
-    expected_cols: list[str] | None = None
-    first_file: str | None = None
     for run in run_names:
         path = pred_dir / f"{run}.parquet"
         frame = _load_scores(path, path.name, keys)
-        cols = _seed_columns(frame, path.name)
-        if expected_cols is None:
-            expected_cols, first_file = cols, path.name
-        elif set(cols) != set(expected_cols):
-            raise ValueError(
-                f"{path.name} has different seed columns from {first_file}: {cols} vs {expected_cols}"
-            )
-        scores[run] = frame[[*KEYS, *expected_cols]].copy()
-    return scores, expected_cols or []
+        found = [str(col) for col in frame.columns.drop(KEYS)]
+        if set(found) != set(seed_cols):
+            raise ValueError(f"{path.name} has seed columns {found}, expected {seed_cols}")
+        scores[run] = frame[[*KEYS, *seed_cols]].copy()
+    return scores
 
 
 def compute_blend(
@@ -126,13 +103,14 @@ def format_verdicts(runs: pd.DataFrame, comparisons: pd.DataFrame, primary_k: in
 
 def main(root: Path = ROOT) -> None:
     root = Path(root)
-    config, none_config, gnn_config = (
+    config, none_config, gnn_config, evaluation = (
         yaml.safe_load((root / f"configs/{name}.yaml").read_text(encoding="utf-8"))
-        for name in ("research", "none", "none_gnn")
+        for name in ("research", "none", "none_gnn", "evaluation")
     )
     tx = load_scored_days(root, config, none_config["big_payer"])
     base_runs = list(dict.fromkeys([*(pair["b"] for pair in gnn_config["comparisons"]), *gnn_config["runs"]]))
-    scores, seed_cols = load_gnn_scores(root / "data/predictions/research", base_runs, tx[KEYS])
+    seed_cols = [f"seed_{seed}" for seed in sorted(evaluation["seeds"])]
+    scores = load_gnn_scores(root / "data/predictions/research", base_runs, tx[KEYS], seed_cols)
     for blend_name, parts in (gnn_config.get("blends") or {}).items():
         scores[blend_name] = compute_blend(tx, scores, list(parts), seed_cols)
 

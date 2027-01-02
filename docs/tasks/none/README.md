@@ -174,6 +174,13 @@ Thêm ngày 02/01/2027, sau khi N1–N6 đã xong. N2 kết luận rằng mô h�
 - **Cấu hình được chọn:** `none_gnn` dùng `hidden` 32 và 500 khoản hợp pháp cho mỗi khoản `NONE`, `none_gnn_both` dùng 64 và 100.
 - **Kiểm tra:** `none` và `none_both` học lại cho đúng mọi số trong `reports/none_runs.csv`. Số tìm được và hiệu được đếm lại bằng một đoạn code riêng, không dùng code chấm của dự án, và khớp hoàn toàn. Khoảng tin cậy tính lại với cách lấy mẫu khác cho cùng kết luận.
 
+**Thêm sau lượt soát chéo của Codex và Gemini (đợt 8).** Không số nào trong `reports/` và không kết luận G1–G4 nào đổi. Các câu dưới đây giới hạn lại cách đọc.
+
+- **"Cùng thông tin 72 giờ" ở G1 chưa chính xác.** Mốc 72 giờ của GNN tính cho từng bước đọc, nên hai bước có thể nhìn xa tới 144 giờ. XGBoost chỉ nhìn 72 giờ từ giao dịch đang chấm.
+- **"Kết luận của N2 chắc hơn" là cách đọc chốt trước, nhưng bằng chứng yếu hơn câu đó.** Khoảng của G2 vẫn chứa mức tăng 27%. Báo cáo vì vậy chỉ viết là phù hợp với N2.
+- **Khoảng tin cậy giữ nguyên năm ngày và năm seed.** Lấy mẫu lại cả hai từ 25 ô ngày × seed trong `none_gnn_runs.csv` (liệt kê mọi mẫu có hoàn lại), G2 thành [−13,0 đến +14,4]. Ở K = 20, hiệu của `none_gnn_both` thành [−10,8 đến +1,2], nên phần kém hơn ở mức này không chắc.
+- **Hai bản GNN khác nhau nhiều thứ cùng lúc:** các cột `minute`, `lifetime`, `owner`, độ dài trí nhớ, `hidden` và tỷ lệ mẫu hợp pháp. Mức tăng từ 12,8 lên 35,0 không quy được cho riêng phần nào.
+
 Hai lượt GNN chạy song song khoảng 2 giờ trên Colab T4 High-RAM, không gặp lỗi kỹ thuật, cấu hình đúng bản khóa ở commit `731c2bc`.
 
 ## Hợp đồng dữ liệu

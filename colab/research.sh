@@ -11,6 +11,8 @@ git diff --quiet HEAD -- configs/research.yaml configs/none.yaml configs/none_gn
     exit 1
 }
 git log -1 --format='research.yaml locked in %h at %cI' -- configs/research.yaml | tee "logs/research_${stage}_locked.txt"
+git log -1 --format='none_gnn.yaml locked in %h at %cI' -- configs/none_gnn.yaml | tee -a "logs/research_${stage}_locked.txt"
+git log -1 --format='running %h' | tee -a "logs/research_${stage}_locked.txt"
 
 echo "== Install"
 pip install -q -e ".[dev]"
