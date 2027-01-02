@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 from copy import deepcopy
 from itertools import product
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 import torch
 import yaml
 from sklearn.metrics import average_precision_score
@@ -25,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 KEYS = ["tx_id", "time_step"]
 PILOT_PARAMS = ("hidden", "lr", "negatives")
 MIB = 2**20
+FEATURE_BATCH_ROWS = 65_536
 
 
 def peak_ram_mib() -> float:
@@ -46,27 +49,92 @@ def write_result(frame: pd.DataFrame, path: Path) -> None:
         temporary.replace(path)
 
 
-def load_graph(data, tx, options, window, device) -> EventGraph:
-    features = pd.read_parquet(data / "tx.parquet", columns=[*KEYS, *TX_FEATURES])
-    if not features[KEYS].equals(tx[KEYS]):
-        raise ValueError("tx.parquet and transactions.parquet have different rows")
-    values = np.array(features[TX_FEATURES].to_numpy(), dtype=np.float32, order="C", copy=True)
-    del features
+def read_features(data: Path, tx: pd.DataFrame, blocks, amount_fit) -> np.ndarray:
+    keys = [tx[name].to_numpy() for name in KEYS]
+    fit_rows = tx["time_step"].between(*amount_fit).to_numpy()
+    if any(block != "tx" for block in blocks) and not fit_rows.any():
+        raise ValueError(f"No transactions in amount_fit days {amount_fit}")
+
+    # Read each block in batches into its final columns so even the wide graph uses one matrix.
+    with ExitStack() as stack:
+        files = [stack.enter_context(pq.ParquetFile(data / f"{block}.parquet")) for block in blocks]
+        columns = [
+            TX_FEATURES if block == "tx" else [name for name in file.schema_arrow.names if name not in KEYS]
+            for block, file in zip(blocks, files, strict=True)
+        ]
+        values = np.empty((len(tx), sum(map(len, columns))), dtype=np.float32)
+        offset = 0
+        for block, file, names in zip(blocks, files, columns, strict=True):
+            mismatch = f"{block}.parquet and transactions.parquet have different rows"
+            if file.metadata.num_rows != len(tx) or not set(KEYS).issubset(file.schema_arrow.names):
+                raise ValueError(mismatch)
+            start = 0
+            for batch in file.iter_batches(batch_size=FEATURE_BATCH_ROWS, columns=[*KEYS, *names]):
+                stop = start + batch.num_rows
+                if any(
+                    not np.array_equal(batch[name].to_numpy(zero_copy_only=False), key[start:stop])
+                    for name, key in zip(KEYS, keys, strict=True)
+                ):
+                    raise ValueError(mismatch)
+                for index, name in enumerate(names, start=offset):
+                    column = batch[name].to_numpy(zero_copy_only=False).astype(np.float32, copy=False)
+                    if not np.isfinite(column).all():
+                        raise ValueError(f"Non-finite values in {block}.parquet column {name}")
+                    target = values[start:stop, index]
+                    if block == "tx":
+                        target[:] = column
+                    else:
+                        np.arcsinh(column, out=target)
+                start = stop
+
+            if block != "tx":
+                view = values[:, offset:offset + len(names)]
+                # Fit one column at a time to avoid copying all fit rows of the block.
+                mean = np.empty(len(names), dtype=np.float64)
+                scale = np.empty_like(mean)
+                for index in range(len(names)):
+                    sample = view[fit_rows, index].astype(np.float64)
+                    mean[index] = sample.mean()
+                    scale[index] = sample.std() or 1.0
+                for start in range(0, len(tx), FEATURE_BATCH_ROWS):
+                    batch = view[start:start + FEATURE_BATCH_ROWS]
+                    normalized = batch - mean
+                    normalized /= scale
+                    with np.errstate(over="ignore"):
+                        batch[:] = normalized
+                    invalid = np.flatnonzero(~np.isfinite(batch).all(axis=0))
+                    if invalid.size:
+                        raise ValueError(f"Non-finite values in {block}.parquet column {names[invalid[0]]}")
+            offset += len(names)
+    return values
+
+
+def load_graph(data, tx, options, window, device, *, blocks=("tx",), amount_fit=(1, 4)) -> EventGraph:
+    values = read_features(data, tx, blocks, amount_fit)
     minute, src, dst = (tx[name].to_numpy(copy=True) for name in ("minute", "src", "dst"))
     neighbours = build_neighbours(minute, src, dst, tx["tx_id"], options["neighbours"], window)
     return EventGraph(values, minute, src, dst, neighbours, device)
 
 
-def read_labels(data: Path, tx: pd.DataFrame, last_day: int) -> np.ndarray:
+def read_labels(data: Path, tx: pd.DataFrame, last_day: int, *, only_none=False) -> np.ndarray:
     filters = [("time_step", ">=", 1), ("time_step", "<=", last_day)]
-    block = pd.read_parquet(data / "transactions.parquet", columns=[*KEYS, "label"], filters=filters)
+    columns = [*KEYS, "label"]
+    if only_none:
+        columns.append("attempt")
+    block = pd.read_parquet(data / "transactions.parquet", columns=columns, filters=filters)
     keep = tx["time_step"].between(1, last_day)
     if not block[KEYS].reset_index(drop=True).equals(tx.loc[keep, KEYS].reset_index(drop=True)):
         raise ValueError(f"Label rows do not match replay rows through day {last_day}")
-    if not block["label"].isin([0, 1]).all():
+    known = block["label"]
+    if only_none:
+        eligible = block["attempt"].isin(["", "NONE"])
+        if not known[eligible].isin([0, 1]).all():
+            raise ValueError("NONE training requires binary labels")
+        known = known.where(eligible, -1)
+    elif not known.isin([0, 1]).all():
         raise ValueError("R4 requires binary HI-Small labels")
     label = np.full(len(tx), -1, dtype=np.int8)
-    label[keep.to_numpy()] = block["label"].to_numpy()
+    label[keep.to_numpy()] = known.to_numpy()
     return label
 
 
@@ -77,11 +145,14 @@ class Fold(NamedTuple):
     val_labels: np.ndarray
 
 
-def make_fold(graph, days, labels, score_day) -> Fold:
+def make_fold(graph, days, labels, score_day, *, only_none=False) -> Fold:
     training = (days >= 1) & (days <= score_day - 2)
     pos = np.flatnonzero(training & (labels == 1))
     neg = np.flatnonzero(training & (labels == 0))
-    val = np.flatnonzero(days == score_day - 1)
+    validation = days == score_day - 1
+    if only_none:
+        validation &= labels >= 0
+    val = np.flatnonzero(validation)
     if not len(pos) or not len(neg) or np.unique(labels[val]).tolist() != [0, 1]:
         raise ValueError(f"Fold {score_day} needs both classes in training and validation")
     return Fold(pos, neg, graph.plan(torch.as_tensor(val, device=graph.features.device)), labels[val])
@@ -146,7 +217,7 @@ def fit(graph: EventGraph, fold: Fold, options: dict, seed: int, name: str, targ
     return metrics, predictions
 
 
-def run_pilot(options, tx, data, path, get_graph):
+def run_pilot(options, tx, data, path, get_graph, *, only_none=False):
     pilot = options["pilot"]
     grid = list(product(*(pilot[key] for key in PILOT_PARAMS)))
     cutoff, seed = pilot["score_day"], pilot["seed"]
@@ -162,9 +233,9 @@ def run_pilot(options, tx, data, path, get_graph):
     if len(records) == len(grid):
         print(f"Skip completed pilot ({len(grid)} trials)", flush=True)
     else:
-        labels = read_labels(data, tx, cutoff - 1)
+        labels = read_labels(data, tx, cutoff - 1, only_none=only_none)
         graph = get_graph()
-        fold = make_fold(graph, tx["time_step"].to_numpy(), labels, cutoff)
+        fold = make_fold(graph, tx["time_step"].to_numpy(), labels, cutoff, only_none=only_none)
         for index, values in enumerate(grid[len(records):], start=len(records) + 1):
             params = dict(zip(PILOT_PARAMS, values, strict=True))
             stats, _ = fit(graph, fold, options | params, seed, f"pilot {index}/{len(grid)} {params}")
@@ -181,17 +252,17 @@ def check_scores(scores, keys, columns, path):
         raise ValueError(f"Non-finite prediction scores: {path}")
 
 
-def run_main(options, tx, data, destination, days, seeds, get_graph):
-    gnn_path = destination / "gnn.parquet"
+def run_main(options, tx, data, destination, days, seeds, get_graph, *, run="gnn", only_none=False):
+    gnn_path = destination / f"{run}.parquet"
     columns = [f"seed_{seed}" for seed in seeds]
     scores = tx.loc[tx["time_step"].isin(days), KEYS].copy()
     if gnn_path.exists():
         result = pd.read_parquet(gnn_path)
         check_scores(result, scores, columns, gnn_path)
-        print(f"Skip completed gnn ({len(days) * len(seeds)} runs)", flush=True)
+        print(f"Skip completed {run} ({len(days) * len(seeds)} runs)", flush=True)
         return result
 
-    folder = destination / ".r4_runs"
+    folder = destination / (".r4_runs" if run == "gnn" else f".{run}_runs")
     day_values = tx["time_step"].to_numpy()
     labels = None
     for column in columns:
@@ -202,7 +273,7 @@ def run_main(options, tx, data, destination, days, seeds, get_graph):
             raise ValueError(f"No transactions on score day {day}")
         fold = None
         for seed, column in zip(seeds, columns, strict=True):
-            name = f"gnn day={day} seed={seed}"
+            name = f"{run} day={day} seed={seed}"
             path = folder / f"day_{day}_{column}.parquet"
             if path.exists():
                 part = pd.read_parquet(path)
@@ -211,10 +282,12 @@ def run_main(options, tx, data, destination, days, seeds, get_graph):
                 print(f"Skip completed {name}", flush=True)
             else:
                 if fold is None:
-                    if labels is None:
+                    if only_none:
+                        labels = read_labels(data, tx, day - 1, only_none=True)
+                    elif labels is None:
                         labels = read_labels(data, tx, max(days) - 1)
                     graph = get_graph()
-                    fold = make_fold(graph, day_values, labels, day)
+                    fold = make_fold(graph, day_values, labels, day, only_none=only_none)
                     target = graph.plan(torch.as_tensor(subset.index.to_numpy(copy=True), device=graph.features.device))
                 _, predictions = fit(graph, fold, options, seed, name, target)
                 write_result(subset.assign(**{column: predictions}), path)
@@ -238,6 +311,35 @@ def write_blend(gnn, destination):
     write_result(blend, destination / "blend.parquet")
 
 
+def run_experiment(root, config, seeds, device, window, *, run="gnn", blocks=("tx",), only_none=False):
+    options = config["gnn"]
+    if options["layers"] != 2:
+        raise ValueError("The event GNN uses two message-passing layers")
+    days = config["folds"]["score_days"]
+    replay = config["replay"]
+    data = root / replay["processed_dir"]
+    destination = root / "data/predictions/research"
+    tx = pd.read_parquet(data / "transactions.parquet", columns=[*KEYS, "minute", "src", "dst"])
+    tx = tx.reset_index(drop=True)
+    graph = None
+
+    def get_graph():
+        nonlocal graph
+        if graph is None:
+            started = perf_counter()
+            graph = load_graph(
+                data, tx, options, window, device, blocks=blocks, amount_fit=replay.get("amount_fit", (1, 4)),
+            )
+            print(f"Built graph for {len(tx):,} transactions in {perf_counter() - started:.1f}s", flush=True)
+        return graph
+
+    pilot_name = "research_r4" if run == "gnn" else run
+    pilot_path = root / f"reports/{pilot_name}_pilot.csv"
+    best = run_pilot(options, tx, data, pilot_path, get_graph, only_none=only_none)
+    print(f"Selected {'R4' if run == 'gnn' else run} pilot configuration: {best}", flush=True)
+    return run_main(options | best, tx, data, destination, days, seeds, get_graph, run=run, only_none=only_none)
+
+
 def main(argv=None, root: Path = ROOT) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", choices=["cuda", "cpu"], default="cuda")
@@ -248,30 +350,11 @@ def main(argv=None, root: Path = ROOT) -> None:
 
     config = yaml.safe_load((root / "configs/research.yaml").read_text(encoding="utf-8"))
     seeds = yaml.safe_load((root / "configs/evaluation.yaml").read_text(encoding="utf-8"))["seeds"]
-    options = config["gnn"]
-    if options["layers"] != 2:
-        raise ValueError("R4 uses two message-passing layers")
-    days = config["folds"]["score_days"]
-    data = root / config["replay"]["processed_dir"]
     window = max(config["replay"]["windows"].values())
     destination = root / "data/predictions/research"
     if not (destination / "minute.parquet").exists():
         parser.error("Missing minute.parquet. Run research_train.py --views minute before R4.")
-    tx = pd.read_parquet(data / "transactions.parquet", columns=[*KEYS, "minute", "src", "dst"])
-    tx = tx.reset_index(drop=True)
-    graph = None
-
-    def get_graph():
-        nonlocal graph
-        if graph is None:
-            started = perf_counter()
-            graph = load_graph(data, tx, options, window, device)
-            print(f"Built graph for {len(tx):,} transactions in {perf_counter() - started:.1f}s", flush=True)
-        return graph
-
-    best = run_pilot(options, tx, data, root / "reports/research_r4_pilot.csv", get_graph)
-    print(f"Selected R4 pilot configuration: {best}", flush=True)
-    gnn = run_main(options | best, tx, data, destination, days, seeds, get_graph)
+    gnn = run_experiment(root, config, seeds, device, window)
     write_blend(gnn, destination)
 
 
