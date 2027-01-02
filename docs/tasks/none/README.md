@@ -225,6 +225,8 @@ Hai lượt GNN chạy song song khoảng 2 giờ trên Colab T4 High-RAM, khôn
 | 7 | Giao thức N7, chạy trên Colab, báo cáo | `none-gnn-plan`, `none-gnn`, `none-gnn-report` | Claude | (file này) |
 | 7 | GNN học riêng `NONE` | `none-gnn-train` | Codex | [codex-gnn.md](codex-gnn.md) |
 | 7 | Chấm, so sánh và hình cho N7 | `none-gnn-evaluate` | Gemini | [gemini-gnn.md](gemini-gnn.md) |
+| 8 | Soát phần chấm, hình và báo cáo N7 | `none-gnn-review` | Codex | [codex-gnn-review.md](codex-gnn-review.md) |
+| 8 | Soát phần học GNN | `none-gnn-review` | Gemini | [gemini-gnn-review.md](gemini-gnn-review.md) |
 
 Ba phần của đợt 2 chạy song song vì chỉ nói chuyện với nhau qua hợp đồng dữ liệu ở trên.
 
