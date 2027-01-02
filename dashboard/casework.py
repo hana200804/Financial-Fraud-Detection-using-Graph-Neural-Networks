@@ -228,6 +228,7 @@ def render_casework_page(api: Any) -> None:
 
     st.session_state.setdefault("casework_day", DEFAULT_CASEWORK_DAY)
     st.session_state.setdefault("casework_k", DEFAULT_QUEUE_K)
+    st.session_state.setdefault("casework_per_account", False)
 
     ctrl_day, ctrl_k = st.columns([1, 3], vertical_alignment="bottom")
     with ctrl_day:
@@ -249,8 +250,24 @@ def render_casework_page(api: Any) -> None:
             )
         )
 
+    cap_col, note_col = st.columns([2, 5], vertical_alignment="center")
+    with cap_col:
+        one_per_account = st.toggle(
+            "Mỗi tài khoản một giao dịch mỗi ngày",
+            key="casework_per_account",
+        )
+    with note_col:
+        st.caption(
+            "Giúp thấy nhiều vụ hơn khi ít lượt xem, nhưng ở 200 và 500 lượt mỗi ngày "
+            "trên HI-Small thì mất khoảng 7% và 13% số vụ."
+        )
+
     try:
-        queue_data = api.live_queue(day=day, k=k)
+        queue_data = (
+            api.live_queue(day=day, k=k, per_account=1)
+            if one_per_account
+            else api.live_queue(day=day, k=k)
+        )
     except ApiHttpError as exc:
         if exc.status_code == 404:
             _render_v2_not_enabled()
@@ -300,7 +317,7 @@ def render_casework_page(api: Any) -> None:
         hide_index=True,
         on_select="rerun",
         selection_mode="single-row",
-        key=f"casework_table_{day}_{k}",
+        key=f"casework_table_{day}_{k}_{int(one_per_account)}",
     )
 
     tx_ids = [int(item["tx_id"]) for item in items]
@@ -308,7 +325,7 @@ def render_casework_page(api: Any) -> None:
     if selected_rows:
         row_idx = selected_rows[0]
         if 0 <= row_idx < len(tx_ids):
-            marker = (day, k, row_idx)
+            marker = (day, k, one_per_account, row_idx)
             if marker != st.session_state.get("_casework_last_table_selection"):
                 st.session_state["_casework_last_table_selection"] = marker
                 st.session_state["casework_selected_tx_id"] = tx_ids[row_idx]
@@ -341,8 +358,12 @@ def render_casework_page(api: Any) -> None:
     )
     m4.metric("Hình thức thanh toán", str(detail.get("payment_format", "")))
 
+    received_at_txt = detail.get("received_at") or "Không rõ"
+    model_txt = detail.get("model") or "Không rõ"
     st.markdown(
         f"- **Thời gian:** `{detail.get('timestamp', '')}` (Ngày {int(detail['day'])})\n"
+        f"- **Thời điểm nhận (UTC):** `{received_at_txt}`\n"
+        f"- **Mô hình chấm:** `{model_txt}`\n"
         f"- **Tài khoản gửi:** `{detail['from_bank']}:{detail['from_account']}`\n"
         f"- **Tài khoản nhận:** `{detail['to_bank']}:{detail['to_account']}`\n"
         f"- **Tiền nhận:** `{detail.get('receiving_currency', '')}`"
@@ -361,7 +382,29 @@ def render_casework_page(api: Any) -> None:
         st.caption("Mô hình đang chạy không cung cấp đóng góp chi tiết cho từng đặc trưng.")
 
     st.subheader("Dòng tiền liên quan (72 giờ trước đó)")
+    related = list(detail.get("related") or [])
+    late_related = [r for r in related if r.get("seen_by_model") is False]
+    unknown_order = any(
+        "seen_by_model" in r and r.get("seen_by_model") is None for r in related
+    )
+    if late_related:
+        st.warning(
+            f"Có {format_int(len(late_related))} giao dịch tới trễ (đến sau lúc chấm): "
+            "mô hình chưa thấy các giao dịch này khi tính điểm và lý do ở trên."
+        )
     st.plotly_chart(build_related_flow_figure(detail), width="stretch")
+    if late_related:
+        late_lines = [
+            f"- **Tới trễ (mô hình chưa thấy lúc chấm)** — Mã `{r['tx_id']}` "
+            f"lúc `{r.get('timestamp', '')}`: `{r['src']}` → `{r['dst']}`"
+            for r in late_related
+        ]
+        st.markdown("\n".join(late_lines))
+    if unknown_order:
+        st.caption(
+            "Một số giao dịch liên quan cũ không ghi thứ tự nhận nên chưa rõ "
+            "mô hình đã thấy lúc chấm hay chưa."
+        )
 
     st.subheader("Ghi quyết định")
     note_key = f"casework_note_{selected_tx_id}"

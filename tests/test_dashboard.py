@@ -1156,8 +1156,9 @@ class CaseworkFakeClient(FakeFinGuardClient):
         super().__init__()
         self.v2_enabled = v2_enabled
         self.fail_decision_error = fail_decision_error
+        self.queue_calls: list[tuple[int, int, int | None]] = []
         self._next_decision_id = 1
-        self._decisions: dict[int, list[dict[str, Any]]] = {2001: [], 2002: []}
+        self._decisions: dict[int, list[dict[str, Any]]] = {2001: [], 2002: [], 2003: []}
         self._txs: dict[int, dict[str, Any]] = {
             2001: {
                 "tx_id": 2001,
@@ -1173,6 +1174,8 @@ class CaseworkFakeClient(FakeFinGuardClient):
                 "day": 10,
                 "score": 0.9412,
                 "rank": 1,
+                "received_at": "2026-12-31T08:00:00Z",
+                "model": "minute seed 42",
                 "reasons": [
                     {"feature": "src_out_tx_24h", "value": 41.0, "contribution": 0.82},
                     {"feature": "format_6", "value": 1.0, "contribution": 0.35},
@@ -1184,6 +1187,7 @@ class CaseworkFakeClient(FakeFinGuardClient):
                         "src": "10:ACC1",
                         "dst": "30:ACC3",
                         "score": 0.44,
+                        "seen_by_model": True,
                     },
                     {
                         "tx_id": 1980,
@@ -1191,6 +1195,7 @@ class CaseworkFakeClient(FakeFinGuardClient):
                         "src": "40:ACC4",
                         "dst": "20:ACC2",
                         "score": None,
+                        "seen_by_model": True,
                     },
                 ],
             },
@@ -1208,21 +1213,55 @@ class CaseworkFakeClient(FakeFinGuardClient):
                 "day": 10,
                 "score": 0.8735,
                 "rank": 2,
+                "received_at": "2026-12-31T08:05:00Z",
+                "model": "minute seed 42",
                 "reasons": [
                     {"feature": "same_bank", "value": 1.0, "contribution": 0.51},
                     {"feature": "pair_back_tx_72h", "value": 3.0, "contribution": 0.29},
                 ],
                 "related": [],
             },
+            2003: {
+                "tx_id": 2003,
+                "timestamp": "2022-09-10T13:10:00",
+                "from_bank": 30,
+                "from_account": "ACC7",
+                "to_bank": 40,
+                "to_account": "ACC6",
+                "amount_paid": 8100.0,
+                "payment_currency": "US Dollar",
+                "receiving_currency": "US Dollar",
+                "payment_format": "Wire",
+                "day": 10,
+                "score": 0.8100,
+                "rank": 3,
+                "received_at": "2026-12-31T08:10:00Z",
+                "model": "minute seed 42",
+                "reasons": [],
+                "related": [
+                    {
+                        "tx_id": 1995,
+                        "timestamp": "2022-09-10T12:00:00",
+                        "src": "30:ACC7",
+                        "dst": "50:ACC5",
+                        "score": 0.55,
+                        "seen_by_model": False,
+                    },
+                ],
+            },
         }
 
-    def live_queue(self, day: int, k: int = 100) -> dict[str, Any]:
+    def live_queue(
+        self, day: int, k: int = 100, per_account: int | None = None
+    ) -> dict[str, Any]:
         if not self.v2_enabled:
             raise client.ApiHttpError(404, "Not Found")
+        self.queue_calls.append((day, k, per_account))
         if day != 10:
             return {"day": day, "k": k, "received": 0, "items": []}
+        tx_order = (2001, 2003) if per_account == 1 else (2001, 2002)
         items = []
-        for tx_id in (2001, 2002)[:k]:
+        for tx_id in tx_order[:k]:
             tx = self._txs[tx_id]
             tx_decisions = self._decisions[tx_id]
             latest = tx_decisions[0]["decision"] if tx_decisions else None
@@ -1295,11 +1334,13 @@ def test_client_calls_v2_casework_endpoints() -> None:
         base_url="http://fake-api:8000", transport=httpx.MockTransport(handler)
     ) as api:
         assert api.live_queue(6, k=50)["day"] == 6
+        assert api.live_queue(6, k=50, per_account=1)["day"] == 6
         assert api.live_transaction(2001)["tx_id"] == 2001
         created = api.record_decision(2001, "suspicious", note="Check wire")
         assert created["decision"] == "suspicious"
 
-    assert any(m == "GET" and "/v2/queue?day=6&k=50" in u for m, u, _ in seen)
+    assert any(m == "GET" and u.endswith("/v2/queue?day=6&k=50") for m, u, _ in seen)
+    assert any(m == "GET" and u.endswith("/v2/queue?day=6&k=50&per_account=1") for m, u, _ in seen)
     assert any(m == "GET" and u.endswith("/v2/transactions/2001") for m, u, _ in seen)
     assert any(
         m == "POST" and u.endswith("/v2/transactions/2001/decisions") and b"Check wire" in body
@@ -1480,3 +1521,82 @@ def test_app_casework_keeps_note_when_decision_post_fails() -> None:
     assert "SQLite busy" in at.warning[0].value
     assert at.text_area(key="casework_note_2001").value == draft_note
     assert "Đã xử lý 0 trong 2" in "\n".join(m.value for m in at.markdown)
+
+
+def test_build_related_flow_figure_marks_late_arrivals_with_text_and_style() -> None:
+    detail = {
+        "tx_id": 2003,
+        "timestamp": "2022-09-10T13:10:00",
+        "from_bank": 30,
+        "from_account": "ACC7",
+        "to_bank": 40,
+        "to_account": "ACC6",
+        "amount_paid": 8100.0,
+        "payment_currency": "US Dollar",
+        "score": 0.81,
+        "related": [
+            {
+                "tx_id": 1990,
+                "timestamp": "2022-09-10T11:00:00",
+                "src": "30:ACC7",
+                "dst": "50:ACC5",
+                "score": 0.40,
+                "seen_by_model": True,
+            },
+            {
+                "tx_id": 1995,
+                "timestamp": "2022-09-10T12:00:00",
+                "src": "30:ACC7",
+                "dst": "50:ACC5",
+                "score": 0.55,
+                "seen_by_model": False,
+            },
+        ],
+    }
+    fig = charts.build_related_flow_figure(detail)
+    assert "tới trễ" in fig.layout.title.text.lower()
+    late_line = next(t for t in fig.data if "Tới trễ" in (t.name or ""))
+    assert late_line.line.dash == "dash"
+    late_label = next(t for t in fig.data if t.name == "Nhãn giao dịch tới trễ")
+    assert late_label.marker.symbol == "x"
+    assert "Tới trễ" in list(late_label.text)
+    assert "mô hình chưa thấy lúc chấm" in late_label.hovertext[0].lower()
+
+
+def test_app_casework_per_account_toggle_and_late_arrival_text() -> None:
+    fake = CaseworkFakeClient()
+    at = AppTest.from_file(str(APP_PATH), default_timeout=15)
+    at.session_state["api_client"] = fake
+    at.run()
+    at.sidebar.radio(key="page").set_value("Điều tra giao dịch mới").run()
+    assert not at.exception
+
+    # Toggle defaults to OFF and shows the HI-Small 7% / 13% note next to it.
+    toggle = at.toggle(key="casework_per_account")
+    assert toggle.value is False
+    assert fake.queue_calls[-1] == (10, 100, None)
+    captions = "\n".join(c.value for c in at.caption)
+    assert "200" in captions and "500" in captions
+    assert "7%" in captions and "13%" in captions and "HI-Small" in captions
+
+    # Detail shows received_at and model.
+    md_initial = "\n".join(m.value for m in at.markdown)
+    assert "2026-12-31T08:00:00Z" in md_initial
+    assert "minute seed 42" in md_initial
+    assert len(at.warning) == 0
+
+    # Turn toggle ON -> requests per_account=1 and shows day ranks (1 and 3).
+    toggle.set_value(True).run()
+    assert not at.exception
+    assert fake.queue_calls[-1] == (10, 100, 1)
+    queue_df = at.dataframe[0].value
+    assert list(queue_df["Mã"]) == [2001, 2003]
+    assert list(queue_df["Thứ hạng"]) == [1, 3]
+
+    # Select tx 2003 (which has a late related tx 1995) -> explicit Vietnamese text marks it.
+    at.selectbox(key="casework_selected_tx_id").set_value(2003).run()
+    assert not at.exception
+    warnings = "\n".join(w.value for w in at.warning).lower()
+    assert "tới trễ" in warnings and "mô hình chưa thấy" in warnings
+    md_2003 = "\n".join(m.value for m in at.markdown)
+    assert "Tới trễ" in md_2003 and "1995" in md_2003

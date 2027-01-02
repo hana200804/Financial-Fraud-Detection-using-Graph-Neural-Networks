@@ -1044,18 +1044,25 @@ def build_related_flow_figure(
     graph.add_node(current_dst)
     graph.add_edge(current_src, current_dst)
 
-    related_by_pair: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    seen_by_pair: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    late_by_pair: dict[tuple[str, str], list[dict[str, Any]]] = {}
     in_counts: dict[str, int] = {}
     out_counts: dict[str, int] = {}
+    late_count = 0
     for item in related:
         src = str(item["src"])
         dst = str(item["dst"])
         graph.add_node(src)
         graph.add_node(dst)
         graph.add_edge(src, dst)
-        related_by_pair.setdefault((src, dst), []).append(item)
+        if item.get("seen_by_model") is False:
+            late_by_pair.setdefault((src, dst), []).append(item)
+            late_count += 1
+        else:
+            seen_by_pair.setdefault((src, dst), []).append(item)
         out_counts[src] = out_counts.get(src, 0) + 1
         in_counts[dst] = in_counts.get(dst, 0) + 1
+    related_by_pair = set(seen_by_pair) | set(late_by_pair)
 
     nodes = list(graph.nodes)
     if len(nodes) == 1:
@@ -1068,85 +1075,139 @@ def build_related_flow_figure(
     fig = go.Figure()
     annotations: list[dict[str, Any]] = []
 
-    # 1. Prior related flows (72h before scoring moment).
-    rel_edge_x: list[float | None] = []
-    rel_edge_y: list[float | None] = []
-    rel_mid_x: list[float] = []
-    rel_mid_y: list[float] = []
-    rel_mid_hover: list[str] = []
+    # 1. Prior related flows (72h before scoring moment), split into seen vs late arrivals.
+    def _add_related_group(
+        by_pair: dict[tuple[str, str], list[dict[str, Any]]],
+        *,
+        is_late: bool,
+    ) -> None:
+        edge_x: list[float | None] = []
+        edge_y: list[float | None] = []
+        mid_x: list[float] = []
+        mid_y: list[float] = []
+        mid_hover: list[str] = []
+        mid_text: list[str] = []
 
-    for (src, dst), items in related_by_pair.items():
-        x0, y0 = float(pos[src][0]), float(pos[src][1])
-        x1, y1 = float(pos[dst][0]), float(pos[dst][1])
-        latest = items[0]
-        scores = [_clean_number(it.get("score")) for it in items]
-        valid_scores = [s for s in scores if s is not None]
-        max_score_txt = _fmt_number(max(valid_scores)) if valid_scores else "Lịch sử (chưa chấm)"
-        hover = (
-            f"<b>Dòng tiền liên quan</b><br>"
-            f"Từ: {src}<br>"
-            f"Đến: {dst}<br>"
-            f"Số giao dịch (72 giờ trước): {format_int(len(items))}<br>"
-            f"Gần nhất: mã {latest.get('tx_id')} lúc {latest.get('timestamp')}<br>"
-            f"Điểm cao nhất: {max_score_txt}"
-        )
-        if src == dst:
-            rel_mid_x.append(x0)
-            rel_mid_y.append(y0 + 0.12)
-            rel_mid_hover.append(hover)
-            continue
-
-        rel_edge_x.extend([x0, x1, None])
-        rel_edge_y.extend([y0, y1, None])
-        rel_mid_x.append((x0 + x1) / 2.0)
-        rel_mid_y.append((y0 + y1) / 2.0)
-        rel_mid_hover.append(hover)
-
-        x_tip = x0 + 0.80 * (x1 - x0)
-        y_tip = y0 + 0.80 * (y1 - y0)
-        annotations.append(
-            dict(
-                x=x_tip,
-                y=y_tip,
-                ax=x0,
-                ay=y0,
-                xref="x",
-                yref="y",
-                axref="x",
-                ayref="y",
-                showarrow=True,
-                arrowhead=2,
-                arrowsize=1.4,
-                arrowwidth=1.6,
-                arrowcolor=COLOR_EDGE,
-                opacity=0.85,
+        for (src, dst), items in by_pair.items():
+            x0, y0 = float(pos[src][0]), float(pos[src][1])
+            x1, y1 = float(pos[dst][0]), float(pos[dst][1])
+            latest = items[0]
+            scores = [_clean_number(it.get("score")) for it in items]
+            valid_scores = [s for s in scores if s is not None]
+            max_score_txt = _fmt_number(max(valid_scores)) if valid_scores else "Lịch sử (chưa chấm)"
+            if is_late:
+                status_txt = "Tới trễ (mô hình chưa thấy lúc chấm)"
+                header = "Dòng tiền tới trễ — mô hình chưa thấy lúc chấm"
+            elif any("seen_by_model" in it and it.get("seen_by_model") is None for it in items):
+                status_txt = "Không rõ thứ tự nhận"
+                header = "Dòng tiền liên quan"
+            else:
+                status_txt = "Đã có lúc chấm"
+                header = "Dòng tiền liên quan"
+            hover = (
+                f"<b>{header}</b><br>"
+                f"Trạng thái lúc chấm: {status_txt}<br>"
+                f"Từ: {src}<br>"
+                f"Đến: {dst}<br>"
+                f"Số giao dịch (72 giờ trước): {format_int(len(items))}<br>"
+                f"Gần nhất: mã {latest.get('tx_id')} lúc {latest.get('timestamp')}<br>"
+                f"Điểm cao nhất: {max_score_txt}"
             )
-        )
+            if src == dst:
+                mid_x.append(x0)
+                mid_y.append(y0 + (0.20 if is_late else 0.12))
+                mid_hover.append(hover)
+                mid_text.append("Tới trễ" if is_late else "")
+                continue
 
-    if rel_edge_x:
-        fig.add_trace(
-            go.Scatter(
-                x=rel_edge_x,
-                y=rel_edge_y,
-                mode="lines",
-                name="Dòng tiền liên quan (72 giờ trước)",
-                line=dict(color=COLOR_EDGE, width=1.8),
-                hoverinfo="skip",
+            dx, dy = x1 - x0, y1 - y0
+            length = math.hypot(dx, dy) or 1.0
+            offset = -0.05 if (is_late and (src, dst) in seen_by_pair) else 0.0
+            nx_vec, ny_vec = -dy / length * offset, dx / length * offset
+            sx0, sy0 = x0 + nx_vec, y0 + ny_vec
+            sx1, sy1 = x1 + nx_vec, y1 + ny_vec
+
+            edge_x.extend([sx0, sx1, None])
+            edge_y.extend([sy0, sy1, None])
+            mid_x.append((sx0 + sx1) / 2.0)
+            mid_y.append((sy0 + sy1) / 2.0)
+            mid_hover.append(hover)
+            mid_text.append("Tới trễ" if is_late else "")
+
+            x_tip = sx0 + 0.80 * (sx1 - sx0)
+            y_tip = sy0 + 0.80 * (sy1 - sy0)
+            annotations.append(
+                dict(
+                    x=x_tip,
+                    y=y_tip,
+                    ax=sx0,
+                    ay=sy0,
+                    xref="x",
+                    yref="y",
+                    axref="x",
+                    ayref="y",
+                    showarrow=True,
+                    arrowhead=2,
+                    arrowsize=1.4,
+                    arrowwidth=1.6,
+                    arrowcolor=COLOR_NEUTRAL if is_late else COLOR_EDGE,
+                    opacity=0.85,
+                )
             )
-        )
-    if rel_mid_x:
-        fig.add_trace(
-            go.Scatter(
-                x=rel_mid_x,
-                y=rel_mid_y,
-                mode="markers",
-                name="Chi tiết dòng tiền liên quan",
-                marker=dict(size=8, color=COLOR_EDGE, opacity=0.45),
-                hovertext=rel_mid_hover,
-                hoverinfo="text",
-                showlegend=False,
+
+        if edge_x:
+            line_style = (
+                dict(color=COLOR_NEUTRAL, width=2.0, dash="dash")
+                if is_late
+                else dict(color=COLOR_EDGE, width=1.8)
             )
-        )
+            fig.add_trace(
+                go.Scatter(
+                    x=edge_x,
+                    y=edge_y,
+                    mode="lines",
+                    name=(
+                        "Tới trễ — mô hình chưa thấy lúc chấm"
+                        if is_late
+                        else "Dòng tiền liên quan (72 giờ trước)"
+                    ),
+                    line=line_style,
+                    hoverinfo="skip",
+                )
+            )
+        if mid_x:
+            if is_late:
+                fig.add_trace(
+                    go.Scatter(
+                        x=mid_x,
+                        y=mid_y,
+                        mode="markers+text",
+                        name="Nhãn giao dịch tới trễ",
+                        text=mid_text,
+                        textposition="bottom center",
+                        textfont=dict(size=11, color=COLOR_NEUTRAL),
+                        marker=dict(symbol="x", size=9, color=COLOR_NEUTRAL, opacity=0.9),
+                        hovertext=mid_hover,
+                        hoverinfo="text",
+                        showlegend=False,
+                    )
+                )
+            else:
+                fig.add_trace(
+                    go.Scatter(
+                        x=mid_x,
+                        y=mid_y,
+                        mode="markers",
+                        name="Chi tiết dòng tiền liên quan",
+                        marker=dict(size=8, color=COLOR_EDGE, opacity=0.45),
+                        hovertext=mid_hover,
+                        hoverinfo="text",
+                        showlegend=False,
+                    )
+                )
+
+    _add_related_group(seen_by_pair, is_late=False)
+    _add_related_group(late_by_pair, is_late=True)
 
     # 2. Currently inspected transaction highlighted distinctly in orange.
     cx0, cy0 = float(pos[current_src][0]), float(pos[current_src][1])
@@ -1300,11 +1361,18 @@ def build_related_flow_figure(
             )
         )
 
-    subtitle = (
-        f"Dòng tiền quanh giao dịch {tx_id} ({format_int(len(related))} giao dịch liên quan trong 72 giờ trước)"
-        if related
-        else f"Dòng tiền giao dịch {tx_id} (chưa có giao dịch liên quan trong 72 giờ trước)"
-    )
+    if related:
+        late_note = (
+            f", gồm {format_int(late_count)} tới trễ — mô hình chưa thấy lúc chấm"
+            if late_count
+            else ""
+        )
+        subtitle = (
+            f"Dòng tiền quanh giao dịch {tx_id} "
+            f"({format_int(len(related))} giao dịch liên quan trong 72 giờ trước{late_note})"
+        )
+    else:
+        subtitle = f"Dòng tiền giao dịch {tx_id} (chưa có giao dịch liên quan trong 72 giờ trước)"
     fig.update_layout(
         title=dict(text=subtitle, y=0.97, yanchor="top"),
         annotations=annotations,
