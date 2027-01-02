@@ -1,6 +1,7 @@
 """Train the model behind POST /v2/transactions and prepare the last scored day for a replay."""
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +15,14 @@ from finguard.models import baselines
 
 ROOT = Path(__file__).resolve().parents[1]
 VIEW, SEED = "minute", 42
+
+
+def set_aside(database: Path) -> None:
+    """A new model needs a new history, but the old one holds the investigators' decisions."""
+    if database.exists():
+        used = datetime.fromtimestamp(database.stat().st_mtime)
+        backup = database.rename(database.with_name(f"{database.stem}-{used:%Y%m%d-%H%M%S}.sqlite"))
+        print(f"Kept the old transactions and decisions in {backup}")
 
 
 def main(root: Path = ROOT) -> None:
@@ -41,8 +50,7 @@ def main(root: Path = ROOT) -> None:
         raise ValueError("Raw transactions and replay features have different rows")
     output = root / "data/live"
     output.mkdir(parents=True, exist_ok=True)
-    # A new model needs a new history, so an old database must not be reused.
-    (output / "events.sqlite").unlink(missing_ok=True)
+    set_aside(output / "events.sqlite")
     baselines.save_model(artifact, output / "model.joblib")
     windows = research["replay"]["windows"]
     metadata = {"model": f"{VIEW} seed {SEED}", "windows": windows, "amounts": fit_amounts(raw)}

@@ -1,5 +1,6 @@
 import json
 import shutil
+import sqlite3
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -15,7 +16,9 @@ from fastapi.testclient import TestClient
 from finguard.api.live import DAY_ORIGIN, LiveStore, live_router
 from finguard.ibm.columns import TX_FEATURES
 from finguard.ibm.features import fit_amounts, transaction_features
+from finguard.models import baselines
 from finguard.replay.history import HISTORY_FEATURES, history_features
+from scripts.build_live import set_aside
 
 WINDOWS = {"1h": 60, "24h": 1440, "72h": 4320}
 COLUMNS = TX_FEATURES + HISTORY_FEATURES
@@ -163,7 +166,7 @@ class FakeBooster:
         self.weights = np.asarray(weights, dtype=np.float64)
         self.seen_frames = []
 
-    def predict(self, matrix, pred_contribs=False):
+    def predict(self, matrix, pred_contribs=False, iteration_range=(0, 0)):
         assert pred_contribs is True
         frame = matrix.data if hasattr(matrix, "data") else matrix
         self.seen_frames.append(frame.copy())
@@ -376,6 +379,56 @@ def test_reasons_use_stored_features_even_after_late_earlier_transaction(tmp_pat
     by_feature = {r["feature"]: r for r in reasons}
     assert by_feature["src_out_tx_24h"]["value"] == pytest.approx(1.0)
     assert by_feature["src_out_tx_24h"]["contribution"] == pytest.approx(2.0)
+
+
+def test_reasons_add_up_to_the_score_of_an_early_stopped_model(tmp_path):
+    rng = np.random.default_rng(0)
+    nodes = pd.DataFrame(rng.normal(size=(400, 3)), columns=["a", "b", "c"])
+    nodes["label"] = (nodes["a"] + rng.normal(size=400) > 0).astype(int)
+    nodes["split"] = np.where(np.arange(400) < 300, "train", "val")
+    params = {"n_estimators": 200, "learning_rate": 0.5, "max_depth": 4, "eval_metric": "aucpr",
+              "early_stopping_rounds": 10}
+    artifact = baselines.train(nodes, "xgboost", ["a", "b", "c"], params, seed=0)
+    model = artifact["model"]
+    assert model.best_iteration + 1 < model.get_booster().num_boosted_rounds()
+    baselines.save_model(artifact, tmp_path / "model.joblib")
+    (tmp_path / "metadata.json").write_text(json.dumps({"windows": WINDOWS}), encoding="utf-8")
+    store = LiveStore(tmp_path)
+
+    # Rows where every feature pushes the score up, so no contribution is left out of the reasons.
+    checked = 0
+    for _, row in nodes[["a", "b", "c"]].astype("float32").iterrows():
+        frame = row.to_frame().T
+        reasons = store._reasons(frame)
+        if len(reasons) == 3:
+            import xgboost
+
+            best = model.get_booster()[: model.best_iteration + 1]
+            bias = best.predict(xgboost.DMatrix(frame), pred_contribs=True)[0, -1]
+            logit = bias + sum(reason["contribution"] for reason in reasons)
+            assert 1 / (1 + np.exp(-logit)) == pytest.approx(model.predict_proba(frame)[0, 1], abs=1e-5)
+            checked += 1
+    assert checked
+
+
+def test_rebuilding_keeps_the_old_decisions(directory, stream):
+    store = LiveStore(directory)
+    app = FastAPI()
+    app.include_router(live_router(store))
+    client = TestClient(app)
+    body = _bodies(stream)[0]
+    client.post("/v2/transactions", json=body)
+    client.post(f"/v2/transactions/{body['tx_id']}/decisions", json={"decision": "suspicious", "note": "x"})
+    store.db.close()  # Windows does not rename an open file
+
+    set_aside(directory / "events.sqlite")
+    assert LiveStore(directory).db.execute("SELECT COUNT(*) FROM decisions").fetchone() == (0,)
+    backup, = directory.glob("events-*.sqlite")
+    with sqlite3.connect(backup) as old:
+        assert old.execute("SELECT tx_id, decision, note FROM decisions").fetchall() == [
+            (body["tx_id"], "suspicious", "x")]
+    old.close()
+    set_aside(directory / "missing.sqlite")
 
 
 def test_history_only_and_missing_transactions_return_404_and_bad_decisions_422(directory):
