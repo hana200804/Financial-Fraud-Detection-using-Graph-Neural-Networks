@@ -162,8 +162,12 @@ class LiveStore:
             return []
         import xgboost
 
+        # predict_proba stops at the best iteration, so the reasons must use the same trees. (0, 0) means all.
+        trees = (0, getattr(model, "best_iteration", -1) + 1)
         # The last column is the constant bias term, not a feature.
-        contribs = get_booster().predict(xgboost.DMatrix(frame), pred_contribs=True)[0, :-1]
+        contribs = get_booster().predict(
+            xgboost.DMatrix(frame), pred_contribs=True, iteration_range=trees
+        )[0, :-1]
         columns = self.artifact["columns"]
         values = frame.iloc[0].to_numpy(dtype=np.float64)
         positive = [

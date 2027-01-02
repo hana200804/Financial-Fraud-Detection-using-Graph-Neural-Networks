@@ -14,6 +14,8 @@
 
 IBM kèm theo dữ liệu một tệp mô tả từng vụ rửa tiền, gồm những giao dịch nào và đi theo kiểu gì. `NONE` là giao dịch mang nhãn rửa tiền nhưng không nằm trong vụ nào của tệp đó. Ở bước cuối của quá trình mô phỏng, tiền bẩn được chi vào những việc trông bình thường. Ví dụ, một công ty dùng tiền vừa nhận từ đường dây rửa tiền để trả lương. Nhân viên vẫn nhận khoản lương như thường lệ, còn bộ dữ liệu gắn nhãn rửa tiền cho giao dịch vì nguồn tiền. [Bài gốc của IBM, mục 3.3, 3.4 và Bảng 8](https://arxiv.org/html/2306.16424v3)
 
+Hiện tượng này đã có người báo cáo trước. [Egressy và cộng sự (AAAI 2024)](https://arxiv.org/abs/2306.11586), phụ lục I, cho biết nhóm này chiếm 38% khoản rửa tiền ở HI-Small, 71% ở LI-Small, và các GNN của họ gần như không tìm ra khoản nào. Báo cáo này đi tiếp một bước: tìm hiểu vì sao.
+
 ## Ba loại giao dịch, ba kết quả (N1, N2)
 
 Loại được xác định tại phút chấm, tức lúc giao dịch đến và được mô hình cho điểm. Tài khoản đã trả hơn 1.000 khoản kể từ ngày đầu được xếp vào nhóm trả nhiều trước. Sau đó mới xét nhóm ACH một lần, tức chuyển khoản qua hệ thống thanh toán bù trừ khi người gửi chưa từng trả cho người nhận này và chưa từng trả đúng số tiền đó. Các khoản khác vào nhóm còn lại. [Giao thức](tasks/none/README.md#giao-thức) · [Số liệu theo loại](../reports/none_kinds.csv)
