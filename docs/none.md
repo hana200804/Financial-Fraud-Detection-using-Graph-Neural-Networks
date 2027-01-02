@@ -158,7 +158,7 @@ So hai đường bên dưới với nhau, rồi so ba đường bên trên với
 
 **Ở K = 20, GNN tìm được ít hơn, nhưng chưa chắc là kém hơn.** Số tìm được là 4,6 so với 8,6, hiệu −4,0 [−7,4 đến −0,8]. Khi lấy mẫu lại cả ngày lẫn seed, khoảng thành −10,8 đến +1,2. AP của GNN cũng thấp hơn một chút, 0,045 so với 0,050. [So sánh và khoảng tin cậy](../reports/none_gnn_comparisons.csv) · [Kết quả từng lần chạy](../reports/none_gnn_runs.csv)
 
-GNN được chọn trong bốn cấu hình nhỏ trên ngày 1–5, còn XGBoost giữ tham số cũ, nên GNN có nhiều cơ hội chỉnh hơn. Dù vậy, bước chọn này khá nhiễu. Theo log, học lại cùng một cấu hình 72 giờ với cùng seed và cùng ngày cho AP 0,0146 rồi 0,0114, trong khi hai cấu hình đứng đầu chỉ chênh nhau 0,0003. Mạng chỉ đọc 8 giao dịch gần nhất trong mỗi danh sách của một tài khoản. Mạng lớn hơn hoặc kiểu GNN khác thì chưa thử. [Chọn cấu hình 72 giờ](../reports/none_gnn_pilot.csv) · [Chọn cấu hình có thêm thông tin](../reports/none_gnn_both_pilot.csv)
+GNN được chọn trong bốn cấu hình nhỏ trên ngày 1–5, còn XGBoost giữ tham số cũ, nên GNN có nhiều cơ hội chỉnh hơn. Dù vậy, bước chọn này khá nhiễu, vì chỉ dùng một seed, một ngày, và GPU không cho kết quả y hệt giữa hai lần chạy. Theo log, học lại cùng một cấu hình 72 giờ với cùng seed và cùng ngày cho AP 0,0146 rồi 0,0114, trong khi hai cấu hình đứng đầu chỉ chênh nhau 0,0003. Cấu hình được chọn vì vậy chưa chắc là tốt nhất trong bốn. Mạng chỉ đọc 8 giao dịch gần nhất trong mỗi danh sách của một tài khoản. Loại chủ tài khoản được đưa vào GNN dưới dạng một số từ 0 đến 5, không tách thành từng cột riêng. Mạng lớn hơn hoặc kiểu GNN khác thì chưa thử. [Chọn cấu hình 72 giờ](../reports/none_gnn_pilot.csv) · [Chọn cấu hình có thêm thông tin](../reports/none_gnn_both_pilot.csv)
 
 ## Hạn chế
 

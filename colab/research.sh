@@ -82,8 +82,7 @@ none_gnn)
         python scripts/none_prepare.py | tee logs/research_none_prepare.txt
     train none none_both
     for run in none_gnn none_gnn_both; do
-        [ -f "data/predictions/research/$run.parquet" ] ||
-            python scripts/none_gnn.py --run "$run" | tee -a "logs/research_none_gnn_$run.txt"
+        python scripts/none_gnn.py --run "$run" | tee -a "logs/research_none_gnn_$run.txt"
     done
     python scripts/none_gnn_evaluate.py | tee logs/research_none_gnn_evaluate.txt
     ;;
