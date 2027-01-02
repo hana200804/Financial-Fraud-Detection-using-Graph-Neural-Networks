@@ -211,3 +211,18 @@ def test_none_cpu_cli_resumes_and_matches_uninterrupted(tmp_path, none_workspace
     monkeypatch.setattr(research_gnn, "fit", unexpected)
     none_gnn.main(args, root=tmp_path)
     assert f"Skip completed {run} (4 runs)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("run,blocks,memory", [("none_gnn", ["tx"], 4320), ("none_gnn_both", list(BLOCKS), 14400)])
+def test_cli_runs_what_the_protocol_locked(monkeypatch, run, blocks, memory):
+    seen = {}
+
+    def record(root, config, seeds, device, window, **options):
+        seen.update(options, memory=window, pilot=config["gnn"]["pilot"], seeds=seeds)
+
+    monkeypatch.setattr(research_gnn, "run_experiment", record)
+    none_gnn.main(["--run", run, "--device", "cpu"])
+    assert seen == {
+        "run": run, "blocks": blocks, "memory": memory, "only_none": True, "seeds": [42, 123, 456, 789, 2025],
+        "pilot": {"score_day": 6, "seed": 42, "hidden": [32, 64], "lr": [0.001], "negatives": [100, 500]},
+    }

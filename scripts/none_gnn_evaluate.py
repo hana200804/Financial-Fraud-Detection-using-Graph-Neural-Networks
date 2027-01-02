@@ -93,18 +93,6 @@ def kind_aucs(tx: pd.DataFrame, score: pd.Series) -> dict[str, float]:
     return out
 
 
-def _base_run_order(gnn_config: dict) -> list[str]:
-    blends = gnn_config.get("blends") or {}
-    gnn_runs = list(gnn_config["runs"])
-    referenced = (
-        [run for pair in gnn_config["comparisons"] for run in (pair["b"], pair["a"])]
-        + [run for parts in blends.values() for run in parts]
-        + gnn_runs
-    )
-    baselines = [run for run in referenced if run not in blends and run not in gnn_runs]
-    return list(dict.fromkeys([*baselines, *gnn_runs]))
-
-
 def format_verdicts(runs: pd.DataFrame, comparisons: pd.DataFrame, primary_k: int) -> list[str]:
     """Build one summary line for each of G1-G4 using the locked protocol rules."""
     primary = comparisons.loc[comparisons["k"].eq(primary_k) & comparisons["kind"].eq("all")].set_index(["a", "b"])
@@ -143,7 +131,7 @@ def main(root: Path = ROOT) -> None:
         for name in ("research", "none", "none_gnn")
     )
     tx = load_scored_days(root, config, none_config["big_payer"])
-    base_runs = _base_run_order(gnn_config)
+    base_runs = list(dict.fromkeys([*(pair["b"] for pair in gnn_config["comparisons"]), *gnn_config["runs"]]))
     scores, seed_cols = load_gnn_scores(root / "data/predictions/research", base_runs, tx[KEYS])
     for blend_name, parts in (gnn_config.get("blends") or {}).items():
         scores[blend_name] = compute_blend(tx, scores, list(parts), seed_cols)
