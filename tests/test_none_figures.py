@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -250,20 +251,29 @@ def test_gnn_found_rates_and_styles():
     assert len({GNN_STYLES["none_both"][1], GNN_STYLES["none_gnn_both"][1], GNN_STYLES["none_blend"][1]}) == 3
     assert GNN_LABELS == {
         "none": "XGBoost, 72 giờ",
-        "none_gnn": "GNN, 72 giờ",
+        "none_gnn": "GNN, 72 giờ mỗi bước",
         "none_both": "XGBoost, thêm thông tin",
         "none_gnn_both": "GNN, thêm thông tin",
         "none_blend": "Ghép hai mô hình",
     }
 
 
-def test_plot_gnn_spreads_identical_endpoints_without_overlap(tmp_path):
+def test_plot_gnn_spreads_identical_endpoints_without_overlap(monkeypatch):
     # Force all five curves to end at the exact same rate to check label separation.
+    figures = []
+    monkeypatch.setattr("scripts.none_figures.save", lambda fig, *_: figures.append(fig))
     rows = [
         {"run": run, "k": k, "seed": 42, "period": "all", "none": 50 if k == 500 else 10, "none_total": 200}
         for run in GNN_STYLES
         for k in (20, 100, 500)
     ]
-    out = tmp_path / "none_gnn.png"
-    plot_gnn(pd.DataFrame(rows), out)
-    assert out.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    plot_gnn(pd.DataFrame(rows), None)
+
+    ax = figures[0].axes[0]
+    curves = [line for line in ax.lines if len(line.get_xdata()) == 3]
+    assert [line.get_color() for line in curves] == [style[0] for style in GNN_STYLES.values()]
+    for line in curves:
+        assert line.get_ydata() == pytest.approx([0.05, 0.05, 0.25])
+    assert [text.get_text() for text in ax.texts] == [GNN_LABELS[run] for run in GNN_STYLES]
+    heights = sorted(text.get_position()[1] for text in ax.texts)
+    assert min(np.diff(heights)) >= 0.07 * ax.get_ylim()[1]

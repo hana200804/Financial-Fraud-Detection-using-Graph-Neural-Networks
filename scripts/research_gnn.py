@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from contextlib import ExitStack
 from copy import deepcopy
 from itertools import product
@@ -47,6 +48,16 @@ def write_result(frame: pd.DataFrame, path: Path) -> None:
         else:
             frame.to_parquet(temporary, index=False)
         temporary.replace(path)
+
+
+def check_settings(path: Path, settings: dict) -> None:
+    """Save the settings of a run, or refuse to resume scores that were made with other ones."""
+    text = json.dumps(settings, indent=2, sort_keys=True)
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    elif path.read_text(encoding="utf-8") != text:
+        raise ValueError(f"Saved scores were made with other settings. Delete {path.parent} to start again")
 
 
 def read_features(data: Path, tx: pd.DataFrame, blocks, amount_fit) -> np.ndarray:
@@ -252,7 +263,7 @@ def check_scores(scores, keys, columns, path):
         raise ValueError(f"Non-finite prediction scores: {path}")
 
 
-def run_main(options, tx, data, destination, days, seeds, get_graph, *, run="gnn", only_none=False):
+def run_main(options, tx, data, destination, folder, days, seeds, get_graph, *, run="gnn", only_none=False):
     gnn_path = destination / f"{run}.parquet"
     columns = [f"seed_{seed}" for seed in seeds]
     scores = tx.loc[tx["time_step"].isin(days), KEYS].copy()
@@ -262,7 +273,6 @@ def run_main(options, tx, data, destination, days, seeds, get_graph, *, run="gnn
         print(f"Skip completed {run} ({len(days) * len(seeds)} runs)", flush=True)
         return result
 
-    folder = destination / (".r4_runs" if run == "gnn" else f".{run}_runs")
     day_values = tx["time_step"].to_numpy()
     labels = None
     for column in columns:
@@ -335,9 +345,15 @@ def run_experiment(root, config, seeds, device, window, *, run="gnn", blocks=("t
 
     pilot_name = "research_r4" if run == "gnn" else run
     pilot_path = root / f"reports/{pilot_name}_pilot.csv"
+    folder = destination / (".r4_runs" if run == "gnn" else f".{run}_runs")
+    check_settings(folder / "settings.json", {
+        "blocks": list(blocks), "window": window, "only_none": only_none, "gnn": options,
+        "days": days, "seeds": seeds, "amount_fit": list(replay.get("amount_fit", (1, 4))),
+    })
     best = run_pilot(options, tx, data, pilot_path, get_graph, only_none=only_none)
     print(f"Selected {'R4' if run == 'gnn' else run} pilot configuration: {best}", flush=True)
-    return run_main(options | best, tx, data, destination, days, seeds, get_graph, run=run, only_none=only_none)
+    check_settings(folder / "best.json", best)
+    return run_main(options | best, tx, data, destination, folder, days, seeds, get_graph, run=run, only_none=only_none)
 
 
 def main(argv=None, root: Path = ROOT) -> None:

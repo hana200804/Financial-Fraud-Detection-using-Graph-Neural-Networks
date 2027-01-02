@@ -174,6 +174,16 @@ Thêm ngày 02/01/2027, sau khi N1–N6 đã xong. N2 kết luận rằng mô h�
 - **Cấu hình được chọn:** `none_gnn` dùng `hidden` 32 và 500 khoản hợp pháp cho mỗi khoản `NONE`, `none_gnn_both` dùng 64 và 100.
 - **Kiểm tra:** `none` và `none_both` học lại cho đúng mọi số trong `reports/none_runs.csv`. Số tìm được và hiệu được đếm lại bằng một đoạn code riêng, không dùng code chấm của dự án, và khớp hoàn toàn. Khoảng tin cậy tính lại với cách lấy mẫu khác cho cùng kết luận.
 
+**Thêm sau lượt soát chéo của Codex và Gemini (đợt 8).** Không số nào trong `reports/` và không kết luận G1–G4 nào đổi. Các câu dưới đây giới hạn lại cách đọc.
+
+- **"Cùng thông tin 72 giờ" ở G1 chưa chính xác.** Mốc 72 giờ của GNN tính cho từng bước đọc, nên hai bước có thể nhìn xa tới 144 giờ. XGBoost chỉ nhìn 72 giờ từ giao dịch đang chấm.
+- **"Kết luận của N2 chắc hơn" là cách đọc chốt trước, nhưng bằng chứng yếu hơn câu đó.** Khoảng của G2 vẫn chứa mức tăng 27%. Báo cáo vì vậy chỉ viết là phù hợp với N2.
+- **Khoảng tin cậy giữ nguyên năm ngày và năm seed.** Lấy mẫu lại cả hai từ 25 ô ngày × seed trong `none_gnn_runs.csv` (liệt kê mọi mẫu có hoàn lại), G2 thành [−13,0 đến +14,4]. Ở K = 20, hiệu của `none_gnn_both` thành [−10,8 đến +1,2], nên phần kém hơn ở mức này không chắc.
+- **Hai bản GNN khác nhau nhiều thứ cùng lúc:** các cột `minute`, `lifetime`, `owner`, độ dài trí nhớ, `hidden` và tỷ lệ mẫu hợp pháp. Mức tăng từ 12,8 lên 35,0 không quy được cho riêng phần nào.
+- **Bước chọn cấu hình khá nhiễu, nhất là với `none_gnn`.** Theo log, học lại cấu hình được chọn với cùng seed 42 và cùng ngày 5 để dừng sớm cho AP 0,0114 thay vì 0,0146 (`none_gnn`) và 0,0441 thay vì 0,0477 (`none_gnn_both`). Hai cấu hình đứng đầu chênh 0,0003 ở `none_gnn`, nhỏ hơn mức lệch này, và 0,0059 ở `none_gnn_both`, lớn hơn mức lệch này. Trên CPU với dữ liệu giả, hai lần chạy khớp nhau tuyệt đối, nên phần lệch nhiều khả năng đến từ GPU. Lần sau nên chọn bằng trung bình vài seed.
+- **Không tìm thấy lỗi làm GNN yếu đi hoặc rò rỉ tương lai.** Phần tìm giao dịch gần nhất khớp từng ô với một bản viết riêng bằng vòng lặp, và không lượt học nào chạm trần 60 vòng.
+- **Đã sửa trong code:** chạy tiếp sau khi bị ngắt sẽ từ chối điểm của cấu hình khác, script chấm từ chối file thiếu seed, và test bắt thêm 12 kiểu lỗi mà trước đây lọt qua.
+
 Hai lượt GNN chạy song song khoảng 2 giờ trên Colab T4 High-RAM, không gặp lỗi kỹ thuật, cấu hình đúng bản khóa ở commit `731c2bc`.
 
 ## Hợp đồng dữ liệu
@@ -225,6 +235,8 @@ Hai lượt GNN chạy song song khoảng 2 giờ trên Colab T4 High-RAM, khôn
 | 7 | Giao thức N7, chạy trên Colab, báo cáo | `none-gnn-plan`, `none-gnn`, `none-gnn-report` | Claude | (file này) |
 | 7 | GNN học riêng `NONE` | `none-gnn-train` | Codex | [codex-gnn.md](codex-gnn.md) |
 | 7 | Chấm, so sánh và hình cho N7 | `none-gnn-evaluate` | Gemini | [gemini-gnn.md](gemini-gnn.md) |
+| 8 | Soát phần chấm, hình và báo cáo N7 | `none-gnn-review` | Codex | [codex-gnn-review.md](codex-gnn-review.md) |
+| 8 | Soát phần học GNN | `none-gnn-review` | Gemini | [gemini-gnn-review.md](gemini-gnn-review.md) |
 
 Ba phần của đợt 2 chạy song song vì chỉ nói chuyện với nhau qua hợp đồng dữ liệu ở trên.
 

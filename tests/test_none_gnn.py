@@ -34,7 +34,9 @@ def none_workspace(tmp_path, workspace):
     tx.to_parquet(data / "transactions.parquet", index=False)
     for index, block in enumerate(BLOCKS[1:], start=1):
         values = (tx["time_step"] * tx["tx_id"] * (-1) ** index).astype(np.float32)
-        tx[research_gnn.KEYS].assign(value=values, constant=np.float32(index)).to_parquet(
+        # The last column does not move on days 1 to 4, then jumps.
+        steady = np.where(tx["time_step"] <= 4, index, index + 1).astype(np.float32)
+        tx[research_gnn.KEYS].assign(value=values, steady=steady).to_parquet(
             data / f"{block}.parquet", index=False,
         )
     return config["gnn"], data, destination, tx
@@ -75,7 +77,8 @@ def test_features_use_only_amount_fit_days(none_workspace, monkeypatch):
         expected = (transformed - sample.mean()) / sample.std()
         column = tx_values.shape[1] + 2 * index
         np.testing.assert_allclose(graph.features[:, column], expected, atol=1e-6)
-        np.testing.assert_array_equal(graph.features[:, column + 1], 0)
+        jump = np.arcsinh(index + 2) - np.arcsinh(index + 1)
+        np.testing.assert_allclose(graph.features[:, column + 1], np.where(keep, 0, jump), atol=1e-6)
 
 
 @pytest.mark.parametrize(
@@ -122,6 +125,8 @@ def test_none_training_ignores_case_labels_and_future_rows(none_workspace, chang
         labels = research_gnn.read_labels(data, tx, 5, only_none=True)
         fold = research_gnn.make_fold(graph, days, labels, 6, only_none=True)
         assert 2 in graph.neighbours[3, 0]
+        assert max(days[fold.positive].max(), days[fold.negative].max()) == 4
+        assert set(days[fold.validation.rows.numpy()]) == {5}
         assert not cases[fold.positive].any()
         assert not cases[fold.negative].any()
         assert not cases[fold.validation.rows.numpy()].any()
@@ -139,6 +144,54 @@ def test_none_training_ignores_case_labels_and_future_rows(none_workspace, chang
 
     assert before[:2] == after[:2]
     np.testing.assert_array_equal(before[2], after[2])
+
+
+def test_fit_scores_with_the_best_epoch_in_eval_mode(none_workspace, monkeypatch):
+    options, data, _, tx = none_workspace
+    options = options | {"hidden": 8, "negatives": 2, "lr": 0.01, "dropout": 0.5, "max_epochs": 3, "patience": 2}
+    graph = research_gnn.load_graph(data, tx, options, 14400, DEVICE, blocks=BLOCKS)
+    labels = research_gnn.read_labels(data, tx, 5, only_none=True)
+    fold = research_gnn.make_fold(graph, tx["time_step"].to_numpy(), labels, 6, only_none=True)
+    val_ap = iter([0.9, 0.1, 0.1])
+    monkeypatch.setattr(research_gnn, "average_precision_score", lambda *_: next(val_ap))
+    forward, score, trained, scored = EventGNN.forward, EventGNN.score, [], []
+
+    def record_forward(model, graph, rows):
+        trained.append(len(rows))
+        return forward(model, graph, rows)
+
+    def record_score(model, *args):
+        scored.append((model.training, model.head.weight.detach().clone()))
+        return score(model, *args)
+
+    monkeypatch.setattr(EventGNN, "forward", record_forward)
+    monkeypatch.setattr(EventGNN, "score", record_score)
+    research_gnn.fit(graph, fold, options, 42, "test", fold.validation)
+
+    assert sum(trained) == 3 * len(fold.positive) * (1 + options["negatives"])
+    assert [training for training, _ in scored] == [False] * 4
+    weights = [weight for _, weight in scored]
+    assert torch.equal(weights[3], weights[0])
+    assert not torch.equal(weights[3], weights[2])
+
+
+def test_resume_refuses_scores_made_with_other_settings(tmp_path, none_workspace):
+    args = ["--run", "none_gnn", "--device", "cpu"]
+    none_gnn.main(args, root=tmp_path)
+    config = tmp_path / "configs/none_gnn.yaml"
+    locked = config.read_text(encoding="utf-8")
+    config.write_text(locked.replace("memory: 4320", "memory: 1440"), encoding="utf-8")
+    with pytest.raises(ValueError, match="other settings"):
+        none_gnn.main(args, root=tmp_path)
+
+    # A pilot that is run again on a GPU can choose another configuration.
+    config.write_text(locked, encoding="utf-8")
+    path = tmp_path / "reports/none_gnn_pilot.csv"
+    pilot = pd.read_csv(path)
+    pilot.loc[pilot["val_ap"].idxmin(), "val_ap"] = 2
+    pilot.to_csv(path, index=False)
+    with pytest.raises(ValueError, match="other settings"):
+        none_gnn.main(args, root=tmp_path)
 
 
 def test_none_both_scores_ignore_peers_in_same_minute_and_later(none_workspace):
@@ -165,7 +218,15 @@ def test_none_cpu_cli_resumes_and_matches_uninterrupted(tmp_path, none_workspace
     root = tmp_path / "uninterrupted"
     shutil.copytree(tmp_path / "configs", root / "configs")
     shutil.copytree(tmp_path / "replay", root / "replay")
+    read_labels, last_days = research_gnn.read_labels, []
+
+    def record_labels(data, tx, last_day, **options):
+        last_days.append(last_day)
+        return read_labels(data, tx, last_day, **options)
+
+    monkeypatch.setattr(research_gnn, "read_labels", record_labels)
     none_gnn.main(args, root=root)
+    assert last_days == [5, 5, 6]  # The pilot, then day 6 and day 7
     fit = research_gnn.fit
     interruption = "pilot 2/"
 
