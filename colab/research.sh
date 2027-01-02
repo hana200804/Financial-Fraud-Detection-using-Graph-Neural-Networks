@@ -3,11 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p logs reports
-stage="${1:?usage: colab/research.sh r1|r2|r3|r4|r5|format|final|final_gnn|new_attempts|none|none_final}"
+stage="${1:?usage: colab/research.sh r1|r2|r3|r4|r5|format|final|final_gnn|new_attempts|none|none_gnn|none_final}"
 export PYTHONUNBUFFERED=1
 
-git diff --quiet HEAD -- configs/research.yaml configs/none.yaml || {
-    echo "ERROR: configs/research.yaml or configs/none.yaml differs from git HEAD" >&2
+git diff --quiet HEAD -- configs/research.yaml configs/none.yaml configs/none_gnn.yaml || {
+    echo "ERROR: research.yaml, none.yaml or none_gnn.yaml in configs differs from git HEAD" >&2
     exit 1
 }
 git log -1 --format='research.yaml locked in %h at %cI' -- configs/research.yaml | tee "logs/research_${stage}_locked.txt"
@@ -73,6 +73,17 @@ none)
     for part in anatomy evaluate ceiling; do
         python "scripts/none_$part.py" | tee "logs/research_none_$part.txt"
     done
+    ;;
+none_gnn)
+    # Needs a GPU. Protocol: N7 in docs/tasks/none/README.md
+    [ -f data/processed/ibm_replay/owner.parquet ] ||
+        python scripts/none_prepare.py | tee logs/research_none_prepare.txt
+    train none none_both
+    for run in none_gnn none_gnn_both; do
+        [ -f "data/predictions/research/$run.parquet" ] ||
+            python scripts/none_gnn.py --run "$run" | tee -a "logs/research_none_gnn_$run.txt"
+    done
+    python scripts/none_gnn_evaluate.py | tee logs/research_none_gnn_evaluate.txt
     ;;
 none_final)
     python scripts/none_final.py | tee -a logs/research_none_final.txt

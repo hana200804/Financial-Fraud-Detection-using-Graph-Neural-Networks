@@ -1,0 +1,20 @@
+# N7: does a graph neural network find more of NONE than XGBoost? Locked before its first run.
+# Protocol: docs/tasks/none/README.md. Keys that are not here come from research.yaml and none.yaml.
+
+# blocks are the columns of every transaction, memory is how many minutes back the graph reaches.
+runs:
+  none_gnn: {blocks: [tx], memory: 4320}  # Sees what none sees: 72 hours
+  none_gnn_both: {blocks: [tx, minute, lifetime, owner], memory: 14400}  # Sees what none_both sees: since day 1
+
+# Replaces gnn.pilot of research.yaml. Days 1 to 5 only, one choice per run.
+pilot: {score_day: 6, seed: 42, hidden: [32, 64], lr: [0.001], negatives: [100, 500]}
+
+# Mean of the two daily rank positions.
+blends:
+  none_blend: [none_gnn_both, none_both]
+
+# Pairs are a - b, counted in NONE transactions. The second one is the main question.
+comparisons:
+  - {a: none_gnn, b: none}
+  - {a: none_gnn_both, b: none_both}
+  - {a: none_blend, b: none_both}
