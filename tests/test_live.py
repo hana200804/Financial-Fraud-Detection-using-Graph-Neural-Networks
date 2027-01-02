@@ -3,7 +3,7 @@ import shutil
 import sqlite3
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import joblib
@@ -470,6 +470,324 @@ def test_numbers_beyond_sqlite_are_rejected_in_urls(directory):
     assert client.get(f"/v2/transactions/{2**63}").status_code == 422
     assert client.post(f"/v2/transactions/{2**63}/decisions", json={"decision": "cleared"}).status_code == 422
     assert client.get("/v2/queue", params={"day": 10**18}).status_code == 422
+    assert client.get("/v2/queue", params={"day": 1, "per_account": 0}).status_code == 422
+    assert client.get("/v2/queue", params={"day": 1, "per_account": -1}).status_code == 422
+    assert client.get("/v2/queue", params={"day": 1, "per_account": 2**63}).status_code == 422
     largest_day = (2**63 - 1) // 1440
     assert client.get("/v2/queue", params={"day": largest_day}).json()["items"] == []
-    assert client.get("/openapi.json").status_code == 200
+    spec = client.get("/openapi.json")
+    assert spec.status_code == 200
+    queue_op = spec.json()["paths"]["/v2/queue"]["get"]
+    assert "rank" in queue_op["description"].lower()
+    assert any(p["name"] == "per_account" for p in queue_op["parameters"])
+
+
+def test_old_events_sqlite_upgrades_in_place_without_losing_rows(directory):
+    old_db = directory / "events.sqlite"
+    with sqlite3.connect(old_db) as conn:
+        conn.executescript(
+            """
+            CREATE TABLE events (
+                tx_id INTEGER PRIMARY KEY, minute INTEGER NOT NULL, src TEXT NOT NULL, dst TEXT NOT NULL,
+                amount_z REAL NOT NULL, score REAL, body TEXT, features BLOB
+            );
+            CREATE INDEX events_src ON events (src, minute);
+            CREATE INDEX events_dst ON events (dst, minute);
+            CREATE INDEX events_queue ON events (minute) WHERE score IS NOT NULL;
+            CREATE TABLE decisions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tx_id INTEGER NOT NULL,
+                decision TEXT NOT NULL,
+                note TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX decisions_tx ON decisions (tx_id, id);
+            """
+        )
+        t_min = 5 * 1440 + 600
+        tx1 = _make_tx(101, t_min - 60, from_bank=0, from_account="A1", to_bank=1, to_account="B1")
+        tx2 = _make_tx(102, t_min, from_bank=0, from_account="A1", to_bank=1, to_account="B1")
+        zeros = np.zeros(len(COLUMNS), dtype=np.float32).tobytes()
+        conn.execute(
+            "INSERT INTO events (tx_id, minute, src, dst, amount_z) VALUES (?, ?, ?, ?, ?)",
+            (90, t_min - 120, "0:A1", "2:H1", 0.1),
+        )
+        conn.execute(
+            "INSERT INTO events (tx_id, minute, src, dst, amount_z, score, body, features)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (101, t_min - 60, "0:A1", "1:B1", 0.2, 0.4, json.dumps(tx1), zeros),
+        )
+        conn.execute(
+            "INSERT INTO events (tx_id, minute, src, dst, amount_z, score, body, features)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (102, t_min, "0:A1", "1:B1", 0.3, 0.8, json.dumps(tx2), zeros),
+        )
+        conn.execute(
+            "INSERT INTO decisions (tx_id, decision, note, created_at) VALUES (?, ?, ?, ?)",
+            (102, "needs_more", "legacy note", "2026-01-01T00:00:00Z"),
+        )
+    conn.close()
+
+    # Open twice to verify migration is idempotent and preserves every row.
+    store = LiveStore(directory)
+    store.db.close()
+    client = _client(directory)
+
+    with sqlite3.connect(old_db) as conn:
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(events)").fetchall()}
+        assert {"seq", "received_at", "model"}.issubset(cols)
+        assert conn.execute("SELECT COUNT(*) FROM events").fetchone() == (3,)
+        assert conn.execute("SELECT COUNT(*) FROM decisions").fetchone() == (1,)
+    conn.close()
+
+    detail = client.get("/v2/transactions/102").json()
+    assert detail["received_at"] is None
+    assert detail["model"] is None
+    assert detail["decisions"][0]["note"] == "legacy note"
+    by_rel = {item["tx_id"]: item for item in detail["related"]}
+    assert by_rel[90]["seen_by_model"] is True
+    assert by_rel[101]["seen_by_model"] is None
+
+    # A transaction received after the upgrade with an earlier minute is marked late for legacy tx 102,
+    # while a new transaction after the upgrade sees all legacy rows.
+    t_min = 5 * 1440 + 600
+    assert client.post(
+        "/v2/transactions",
+        json=_make_tx(50, t_min - 30, from_bank=0, from_account="A1", to_bank=2, to_account="LATE"),
+    ).status_code == 201
+    assert client.post(
+        "/v2/transactions",
+        json=_make_tx(200, t_min + 60, from_bank=0, from_account="A1", to_bank=2, to_account="NEW"),
+    ).status_code == 201
+
+    detail_102_after = client.get("/v2/transactions/102").json()
+    by_rel_102 = {item["tx_id"]: item for item in detail_102_after["related"]}
+    assert by_rel_102[50]["seen_by_model"] is False
+
+    detail_200 = client.get("/v2/transactions/200").json()
+    assert detail_200["received_at"].endswith("Z")
+    assert detail_200["model"] == "minute"
+    by_rel_200 = {item["tx_id"]: item for item in detail_200["related"]}
+    assert by_rel_200[90]["seen_by_model"] is True
+    assert by_rel_200[101]["seen_by_model"] is True
+    assert by_rel_200[102]["seen_by_model"] is True
+    assert by_rel_200[50]["seen_by_model"] is True
+
+
+def test_late_arrivals_use_write_order_across_clock_skew_and_restart(directory, monkeypatch):
+    import finguard.api.live as live_mod
+
+    # Simulate a wall clock that ticks BACKWARD to prove seen_by_model uses DB write order, not clock.
+    times = iter([
+        datetime(2026, 6, 1, 12, 0, 10, tzinfo=timezone.utc),
+        datetime(2026, 6, 1, 12, 0, 10, tzinfo=timezone.utc),  # exact same instant
+        datetime(2026, 6, 1, 12, 0, 5, tzinfo=timezone.utc),   # clock jumps backward!
+        datetime(2026, 6, 1, 12, 0, 1, tzinfo=timezone.utc),   # backward again after restart!
+    ])
+
+    class FakeDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return next(times)
+
+    monkeypatch.setattr(live_mod, "datetime", FakeDateTime)
+
+    store = LiveStore(directory)
+    t_min = 5 * 1440 + 600
+    # History row has high tx_id=9000 but must still count as present before every scored transaction.
+    store.add_history(pd.DataFrame([
+        {"tx_id": 9000, "minute": t_min - 180, "src": "0:A1", "dst": "2:HIST", "amount_z": 0.1},
+    ]))
+    app = FastAPI()
+    app.include_router(live_router(store))
+    client = TestClient(app)
+
+    # Prior scored tx has HIGHER tx_id (5000) than target (3000) -> rowid/tx_id order != write order.
+    assert client.post(
+        "/v2/transactions",
+        json=_make_tx(5000, t_min - 90, from_bank=0, from_account="A1", to_bank=2, to_account="EARLIER"),
+    ).status_code == 201
+    target_body = _make_tx(3000, t_min, from_bank=0, from_account="A1", to_bank=1, to_account="B1")
+    target_res = client.post("/v2/transactions", json=target_body)
+    assert target_res.status_code == 201
+    score_before = target_res.json()["score"]
+
+    # Late tx arrives AFTER target, with earlier minute AND LOWER tx_id (100) AND earlier wall clock!
+    assert client.post(
+        "/v2/transactions",
+        json=_make_tx(100, t_min - 30, from_bank=0, from_account="A1", to_bank=2, to_account="LATE1"),
+    ).status_code == 201
+
+    detail = client.get("/v2/transactions/3000").json()
+    assert detail["score"] == pytest.approx(score_before)
+    assert detail["received_at"] == "2026-06-01T12:00:10Z"
+    assert detail["model"] == "minute"
+    seen_map = {item["tx_id"]: item["seen_by_model"] for item in detail["related"]}
+    assert seen_map == {9000: True, 5000: True, 100: False}
+
+    # Restart with a DIFFERENT running model in metadata.json, then receive another late tx (tx_id=50).
+    store.db.close()
+    meta_path = directory / "metadata.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta_path.write_text(json.dumps({**meta, "model": "minute_v2"}), encoding="utf-8")
+
+    restarted = _client(directory)
+    assert restarted.post(
+        "/v2/transactions",
+        json=_make_tx(50, t_min - 15, from_bank=0, from_account="A1", to_bank=2, to_account="LATE2"),
+    ).status_code == 201
+
+    detail_after = restarted.get("/v2/transactions/3000").json()
+    assert detail_after["model"] == "minute"  # model at scoring time, NOT running "minute_v2"
+    assert detail_after["received_at"] == "2026-06-01T12:00:10Z"
+    seen_after = {item["tx_id"]: item["seen_by_model"] for item in detail_after["related"]}
+    assert seen_after == {9000: True, 5000: True, 100: False, 50: False}
+
+    # The post-restart transaction records the new model name, and sees everything before it.
+    detail_50 = restarted.get("/v2/transactions/50").json()
+    assert detail_50["model"] == "minute_v2"
+    assert detail_50["received_at"] == "2026-06-01T12:00:01Z"
+
+    # Resending target after model switch returns 200 with original model and keeps received_at unchanged.
+    resent = restarted.post("/v2/transactions", json=target_body)
+    assert resent.status_code == 200
+    assert resent.json()["model"] == "minute"
+    assert restarted.get("/v2/transactions/3000").json()["received_at"] == "2026-06-01T12:00:10Z"
+
+
+def test_resending_same_transaction_keeps_received_at_unchanged(directory, monkeypatch):
+    import finguard.api.live as live_mod
+
+    current = [datetime(2026, 7, 1, 8, 0, 0, tzinfo=timezone.utc)]
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return current[0]
+
+    monkeypatch.setattr(live_mod, "datetime", Clock)
+    client = _client(directory)
+    tx = _make_tx(4001, 5 * 1440 + 100)
+    first = client.post("/v2/transactions", json=tx)
+    assert first.status_code == 201
+    first_detail = client.get("/v2/transactions/4001").json()
+    assert first_detail["received_at"] == "2026-07-01T08:00:00Z"
+
+    current[0] = datetime(2026, 7, 1, 9, 30, 0, tzinfo=timezone.utc)
+    again = client.post("/v2/transactions", json=tx)
+    assert again.status_code == 200
+    assert again.json() == first.json()
+    assert client.get("/v2/transactions/4001").json()["received_at"] == "2026-07-01T08:00:00Z"
+
+
+def _loop_cap_queue(rows, k, per_account):
+    """Reference loop implementation of daily per-account cap with score-order fill."""
+    ordered = sorted(rows, key=lambda r: (-r["score"], r["tx_id"]))
+    counts: dict[str, int] = {}
+    selected: list[int] = []
+    selected_set: set[int] = set()
+    for idx, row in enumerate(ordered):
+        if len(selected) >= k:
+            break
+        u, v = row["src"], row["dst"]
+        if counts.get(u, 0) < per_account and counts.get(v, 0) < per_account:
+            selected.append(idx)
+            selected_set.add(idx)
+            counts[u] = counts.get(u, 0) + 1
+            if v != u:
+                counts[v] = counts.get(v, 0) + 1
+    if len(selected) < min(k, len(ordered)):
+        for idx in range(len(ordered)):
+            if idx not in selected_set:
+                selected.append(idx)
+                if len(selected) >= min(k, len(ordered)):
+                    break
+    selected.sort()
+    return [(ordered[idx]["tx_id"], idx + 1) for idx in selected]
+
+
+def test_queue_per_account_matches_loop_keeps_day_rank_and_reads_only_selected_bodies(directory):
+    store = LiveStore(directory)
+    app = FastAPI()
+    app.include_router(live_router(store))
+    client = TestClient(app)
+
+    day = 6
+    base_min = (day - 1) * 1440 + 60
+    # Construct diverse accounts: busy sender A1, shared receiver B1, self-transfer C1->C1, ties, fresh pairs.
+    specs = [
+        (1, 0, "A1", 1, "B1", 900.0),
+        (2, 0, "A1", 1, "B2", 800.0),
+        (3, 0, "A1", 1, "B3", 700.0),
+        (4, 2, "D1", 1, "B1", 600.0),   # shares receiver B1 with tx 1
+        (5, 3, "C1", 3, "C1", 500.0),   # self-transfer (counts once for 3:C1)
+        (6, 3, "C1", 4, "E1", 400.0),   # shares 3:C1 with self-transfer
+        (7, 5, "F1", 6, "G1", 300.0),
+        (8, 7, "H1", 8, "I1", 200.0),
+        (9, 0, "A1", 9, "J1", 100.0),
+        (10, 10, "K1", 11, "L1", 50.0),
+    ]
+    rows = []
+    for offset, (tx_id, fb, fa, tb, ta, amt) in enumerate(specs):
+        body = _make_tx(
+            tx_id, base_min + offset,
+            from_bank=fb, from_account=fa, to_bank=tb, to_account=ta, amount_paid=amt,
+        )
+        res = client.post("/v2/transactions", json=body)
+        assert res.status_code == 201
+        rows.append({
+            "tx_id": tx_id,
+            "src": f"{fb}:{fa}",
+            "dst": f"{tb}:{ta}",
+            "score": res.json()["score"],
+        })
+
+    # Force an exact score tie between tx 7 and tx 8 to verify tie-breaking.
+    with store.db:
+        tied = store.db.execute("SELECT score FROM events WHERE tx_id = 7").fetchone()[0]
+        store.db.execute("UPDATE events SET score = ? WHERE tx_id = 8", (tied,))
+    for row in rows:
+        if row["tx_id"] == 8:
+            row["score"] = tied
+
+    # Record a decision on one of the transactions to verify decisions are returned cleanly.
+    assert client.post(
+        "/v2/transactions/7/decisions", json={"decision": "suspicious", "note": "check"}
+    ).status_code == 201
+
+    # Without per_account: exact score order and 1..k ranks, unchanged from before.
+    plain = client.get("/v2/queue", params={"day": day, "k": 5}).json()
+    expected_plain = sorted(rows, key=lambda r: (-r["score"], r["tx_id"]))[:5]
+    assert plain["received"] == len(rows)
+    assert [item["tx_id"] for item in plain["items"]] == [r["tx_id"] for r in expected_plain]
+    assert [item["rank"] for item in plain["items"]] == [1, 2, 3, 4, 5]
+
+    # With per_account: matches reference loop for caps 1, 2, 3 and both partial & fill budgets.
+    for per_account in (1, 2, 3):
+        for k in (3, 5, 8, 10):
+            res = client.get("/v2/queue", params={"day": day, "k": k, "per_account": per_account})
+            assert res.status_code == 200
+            data = res.json()
+            assert data["received"] == len(rows)
+            expected = _loop_cap_queue(rows, k, per_account)
+            assert [(item["tx_id"], item["rank"]) for item in data["items"]] == expected
+            # Every rank in queue must match GET /v2/transactions/{tx_id}["rank"].
+            for item in data["items"]:
+                assert item["rank"] == client.get(f"/v2/transactions/{item['tx_id']}").json()["rank"]
+                if item["tx_id"] == 7:
+                    assert item["decision"] == "suspicious"
+
+    # Verify body is NOT queried for all rows — only for the selected tx_ids.
+    traced_sql: list[str] = []
+    store.db.set_trace_callback(traced_sql.append)
+    try:
+        capped = store.queue(day, k=3, per_account=1)
+    finally:
+        store.db.set_trace_callback(None)
+    assert len(capped["items"]) == 3
+    candidate_queries = [q for q in traced_sql if "FROM events WHERE score IS NOT NULL" in q]
+    body_queries = [q for q in traced_sql if "body" in q]
+    assert candidate_queries and all("body" not in q for q in candidate_queries)
+    assert len(body_queries) == 1
+    assert "WHERE e.tx_id IN (" in body_queries[0]
+    assert body_queries[0].count(",") == 4  # 3 columns (tx_id, body, decision) + 2 commas in IN (?,?,?)

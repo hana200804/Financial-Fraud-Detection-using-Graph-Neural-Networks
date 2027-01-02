@@ -126,8 +126,13 @@ class FinGuardClient:
     def drift(self) -> dict[str, Any]:
         return self._request("GET", "/drift")
 
-    def live_queue(self, day: int, k: int = 100) -> dict[str, Any]:
-        return self._request("GET", "/v2/queue", params={"day": day, "k": k})
+    def live_queue(
+        self, day: int, k: int = 100, per_account: int | None = None
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {"day": day, "k": k}
+        if per_account is not None:
+            params["per_account"] = per_account
+        return self._request("GET", "/v2/queue", params=params)
 
     def live_transaction(self, tx_id: int) -> dict[str, Any]:
         return self._request("GET", f"/v2/transactions/{tx_id}")

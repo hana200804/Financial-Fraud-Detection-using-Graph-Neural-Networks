@@ -494,6 +494,9 @@ def main() -> None:
         "casework_day", DEFAULT_CASEWORK_DAY
     )
     st.session_state["casework_k"] = st.session_state.get("casework_k", DEFAULT_QUEUE_K)
+    st.session_state["casework_per_account"] = st.session_state.get(
+        "casework_per_account", False
+    )
 
     api = _get_client()
     api_url = getattr(
