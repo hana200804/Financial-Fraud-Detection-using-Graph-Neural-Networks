@@ -1,4 +1,4 @@
-"""Render the three NONE-investigation figures from reports/none_*.csv summaries."""
+"""Render the NONE-investigation figures from reports/none_*.csv summaries."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
-from matplotlib.ticker import FuncFormatter, NullLocator
+from matplotlib.ticker import FuncFormatter, MaxNLocator, NullLocator
 
 if __package__:
     from .make_figures import BLUE, GRAY, GREEN, INK, ORANGE, STYLE, save, style_axis
@@ -34,6 +34,21 @@ RUN_STYLES = {
     "none_owner": (GREEN, "^", ":", 2.1), "none_both": (ORANGE, "D", "-", 2.2),
 }
 RUNS = tuple(RUN_STYLES)
+GNN_LABELS = {
+    "none": "XGBoost, 72 giờ",
+    "none_gnn": "GNN, 72 giờ",
+    "none_both": "XGBoost, đủ thông tin",
+    "none_gnn_both": "GNN, đủ thông tin",
+    "none_blend": "Ghép hai mô hình",
+}
+GNN_STYLES = {
+    "none": (BLUE, "o", "--", 1.9, False),
+    "none_gnn": (ORANGE, "D", "--", 1.9, False),
+    "none_both": (BLUE, "o", "-", 2.2, True),
+    "none_gnn_both": (ORANGE, "D", "-", 2.2, True),
+    "none_blend": (GREEN, "^", "-.", 2.1, True),
+}
+GNN_RUNS = tuple(GNN_STYLES)
 
 
 def load_datasets(reports: Path) -> list[tuple[str, dict[str, pd.DataFrame]]]:
@@ -70,6 +85,14 @@ def found_rates(runs: pd.DataFrame, ceiling: pd.DataFrame) -> tuple[list[int], p
     for k in ks:
         csub[k] = csub[f"none_at_{k}"].astype(float) / csub["none_total"].astype(float)
     return ks, run_means, csub.groupby("run")[ks].mean().reindex(index=ceil_names, columns=ks)
+
+
+def gnn_found_rates(runs: pd.DataFrame) -> tuple[list[int], pd.DataFrame]:
+    """Mean NONE discovery rate (none / none_total) over seeds for the N7 GNN runs."""
+    sub = runs.loc[runs["period"].eq("all") & runs["run"].isin(GNN_RUNS)].copy()
+    ks = sorted(int(k) for k in sub["k"].unique())
+    sub["rate"] = sub["none"].astype(float) / sub["none_total"].astype(float)
+    return ks, sub.groupby(["run", "k"])["rate"].mean().unstack().reindex(index=GNN_RUNS, columns=ks)
 
 
 def _spread_positions(values: np.ndarray, min_gap: float, lower: float, upper: float) -> np.ndarray:
@@ -191,13 +214,54 @@ def plot_found(datasets: list[tuple[str, dict[str, pd.DataFrame]]], output: Path
     save(fig, output, "none_runs.csv · none_ceiling.csv" if n == 1 else "none_{runs,ceiling}.csv · none_final_{runs,ceiling}.csv")
 
 
+def plot_gnn(runs: pd.DataFrame, output: Path) -> None:
+    ks, run_means = gnn_found_rates(runs)
+    max_rate = float(np.nanmax(run_means.to_numpy(dtype=float))) if run_means.notna().any().any() else 0.0
+    ymax = max(min(1.05, max_rate * 1.18), 0.12)
+    fig, ax = plt.subplots(figsize=(8.6, 4.7), layout="constrained")
+    style_axis(ax, "y")
+    tags = []
+    for run, (color, marker, line, lw, filled) in GNN_STYLES.items():
+        if run_means.loc[run].isna().all():
+            continue
+        ax.plot(
+            ks, run_means.loc[run], color=color, marker=marker, linestyle=line, linewidth=lw,
+            markersize=5.8, markerfacecolor=color if filled else "white", markeredgewidth=1.4,
+            zorder=4 if filled else 3,
+        )
+        tags.append((float(run_means.loc[run].iloc[-1]), GNN_LABELS[run], color, "bold" if filled else "normal"))
+    ys = _spread_positions(np.array([t[0] for t in tags]), min_gap=ymax * 0.08, lower=ymax * 0.03, upper=ymax * 0.96)
+    x_end, x_txt = ks[-1], ks[-1] * 1.18
+    for (actual_y, label, color, weight), ly in zip(tags, ys):
+        if abs(ly - actual_y) > ymax * 0.01:
+            ax.plot([x_end * 1.03, x_txt * 0.97], [actual_y, ly], color=color, linewidth=0.7, alpha=0.55, zorder=2)
+        ax.text(x_txt, ly, label, color=color, fontweight=weight, fontsize=9.3, va="center", ha="left")
+    ax.set(
+        xscale="log", xticks=ks, xticklabels=[str(k) for k in ks],
+        xlim=(ks[0] * 0.82, ks[-1] * 3.8), ylim=(0, ymax),
+        xlabel="Ngân sách điều tra mỗi ngày (k, thang log)", ylabel="Phần giao dịch NONE tìm được",
+    )
+    ax.xaxis.set_minor_locator(NullLocator())
+    ax.yaxis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 5, 10]))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v * 100:.0f}%"))
+    ax.set_title("HI-Small", loc="left", fontsize=11, pad=6)
+    fig.suptitle("Tỷ lệ giao dịch NONE tìm được: XGBoost và GNN theo ngân sách", x=0.02, ha="left", fontweight="bold", fontsize=12.5)
+    save(fig, output, "none_gnn_runs.csv")
+
+
 def main(root: Path = ROOT) -> None:
-    datasets = load_datasets(Path(root) / "reports")
+    reports = Path(root) / "reports"
+    datasets = load_datasets(reports)
     output = Path(root) / "docs" / "figures"
     output.mkdir(parents=True, exist_ok=True)
+    gnn_path = reports / "none_gnn_runs.csv"
     with plt.rc_context(STYLE):
         for fn, name in ((plot_kinds, "none_kinds.png"), (plot_lottery, "none_lottery.png"), (plot_found, "none_found.png")):
             fn(datasets, output / name)
+        if gnn_path.is_file():
+            plot_gnn(pd.read_csv(gnn_path), output / "none_gnn.png")
+        else:
+            print("No GNN NONE table (reports/none_gnn_runs.csv) yet, skipping none_gnn.png")
 
 
 if __name__ == "__main__":

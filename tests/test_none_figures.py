@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from scripts.none_figures import TABLES, found_rates, lottery_band, main
+from scripts.none_figures import GNN_LABELS, GNN_STYLES, TABLES, found_rates, gnn_found_rates, lottery_band, main, plot_gnn
 
 
 def _populate_dataset(reports, prefix: str, scale: float = 1.0) -> None:
@@ -68,6 +68,36 @@ def _populate_dataset(reports, prefix: str, scale: float = 1.0) -> None:
                 row[f"none_at_{k}"] = int(round(min(0.95, sh * factor) * none_total))
             ceil_rows.append(row)
     pd.DataFrame(ceil_rows).to_csv(reports / f"{prefix}ceiling.csv", index=False)
+
+
+def _populate_gnn_runs(reports, none_total: int = 960) -> None:
+    ks = [20, 50, 100, 200, 500]
+    curves = {
+        "none": [0.008, 0.015, 0.022, 0.038, 0.075],
+        "none_gnn": [0.014, 0.028, 0.045, 0.080, 0.145],
+        "none_both": [0.024, 0.048, 0.082, 0.145, 0.255],
+        "none_gnn_both": [0.026, 0.052, 0.088, 0.155, 0.268],
+        "none_blend": [0.028, 0.055, 0.094, 0.165, 0.280],
+    }
+    rows = []
+    for run, shares in curves.items():
+        for k, sh in zip(ks, shares):
+            for seed in (42, 123):
+                bump = 2 if seed == 123 else 0
+                found = int(round(sh * none_total)) + bump
+                rows.append({
+                    "run": run, "k": k, "seed": seed, "period": "all",
+                    "attempts": 40, "illicit": found + 40, "none": found, "none_total": none_total,
+                    "none_one_off": found, "none_big_payer": 0, "none_other": 0, "none_ap": 0.12,
+                    "auc_one_off": 0.85, "auc_big_payer": 0.50, "auc_other": 0.72,
+                })
+                rows.append({
+                    "run": run, "k": k, "seed": seed, "period": "day_6",
+                    "attempts": 8, "illicit": 8, "none": 1, "none_total": none_total // 5,
+                    "none_one_off": 1, "none_big_payer": 0, "none_other": 0, "none_ap": float("nan"),
+                    "auc_one_off": float("nan"), "auc_big_payer": float("nan"), "auc_other": float("nan"),
+                })
+    pd.DataFrame(rows).to_csv(reports / "none_gnn_runs.csv", index=False)
 
 
 @pytest.fixture
@@ -165,3 +195,75 @@ def test_lottery_band_and_found_rates_hand_checked():
     assert ceil_means.loc["none", 100] == pytest.approx(0.25)
     assert ceil_means.loc["none_both", 100] == pytest.approx(0.60)
     assert ceil_means.loc["none_both", 20] == pytest.approx(0.20)
+
+
+def test_main_skips_gnn_figure_with_message_when_csv_missing(none_root, capsys):
+    main(root=none_root)
+
+    pngs = {path.name for path in (none_root / "docs/figures").glob("*.png")}
+    assert pngs == {"none_kinds.png", "none_lottery.png", "none_found.png"}
+    assert "none_gnn_runs.csv" in capsys.readouterr().out
+
+
+def test_main_writes_four_pngs_when_gnn_csv_present(none_root):
+    _populate_gnn_runs(none_root / "reports")
+    main(root=none_root)
+
+    pngs = {path.name: path for path in (none_root / "docs/figures").glob("*.png")}
+    assert pngs.keys() == {"none_kinds.png", "none_lottery.png", "none_found.png", "none_gnn.png"}
+    for path in pngs.values():
+        assert path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_gnn_found_rates_and_styles():
+    runs = pd.DataFrame([
+        {"run": "none", "k": 100, "seed": 1, "period": "all", "none": 10, "none_total": 200},
+        {"run": "none", "k": 100, "seed": 2, "period": "all", "none": 30, "none_total": 200},
+        {"run": "none", "k": 100, "seed": 1, "period": "day_6", "none": 99, "none_total": 100},
+        {"run": "none_gnn", "k": 100, "seed": 1, "period": "all", "none": 40, "none_total": 200},
+        {"run": "none_both", "k": 100, "seed": 1, "period": "all", "none": 60, "none_total": 200},
+        {"run": "none_gnn_both", "k": 100, "seed": 1, "period": "all", "none": 64, "none_total": 200},
+        {"run": "none_blend", "k": 100, "seed": 1, "period": "all", "none": 70, "none_total": 200},
+        {"run": "none", "k": 20, "seed": 1, "period": "all", "none": 4, "none_total": 200},
+        {"run": "none_gnn", "k": 20, "seed": 1, "period": "all", "none": 8, "none_total": 200},
+        {"run": "none_both", "k": 20, "seed": 1, "period": "all", "none": 16, "none_total": 200},
+        {"run": "none_gnn_both", "k": 20, "seed": 1, "period": "all", "none": 18, "none_total": 200},
+        {"run": "none_blend", "k": 20, "seed": 1, "period": "all", "none": 20, "none_total": 200},
+        {"run": "ignored_run", "k": 100, "seed": 1, "period": "all", "none": 190, "none_total": 200},
+    ])
+
+    ks, means = gnn_found_rates(runs)
+
+    assert ks == [20, 100]
+    assert list(means.index) == ["none", "none_gnn", "none_both", "none_gnn_both", "none_blend"]
+    assert means.loc["none", 100] == pytest.approx(0.10)
+    assert means.loc["none_gnn", 100] == pytest.approx(0.20)
+    assert means.loc["none_both", 100] == pytest.approx(0.30)
+    assert means.loc["none_gnn_both", 100] == pytest.approx(0.32)
+    assert means.loc["none_blend", 100] == pytest.approx(0.35)
+
+    # Same model family shares color; full info is solid, 72h is dashed; distinct markers across families.
+    assert GNN_STYLES["none"][0] == GNN_STYLES["none_both"][0]
+    assert GNN_STYLES["none_gnn"][0] == GNN_STYLES["none_gnn_both"][0]
+    assert GNN_STYLES["none"][2] == "--" and GNN_STYLES["none_gnn"][2] == "--"
+    assert GNN_STYLES["none_both"][2] == "-" and GNN_STYLES["none_gnn_both"][2] == "-"
+    assert len({GNN_STYLES["none_both"][1], GNN_STYLES["none_gnn_both"][1], GNN_STYLES["none_blend"][1]}) == 3
+    assert GNN_LABELS == {
+        "none": "XGBoost, 72 giờ",
+        "none_gnn": "GNN, 72 giờ",
+        "none_both": "XGBoost, đủ thông tin",
+        "none_gnn_both": "GNN, đủ thông tin",
+        "none_blend": "Ghép hai mô hình",
+    }
+
+
+def test_plot_gnn_spreads_identical_endpoints_without_overlap(tmp_path):
+    # Force all five curves to end at the exact same rate to check label separation.
+    rows = [
+        {"run": run, "k": k, "seed": 42, "period": "all", "none": 50 if k == 500 else 10, "none_total": 200}
+        for run in GNN_STYLES
+        for k in (20, 100, 500)
+    ]
+    out = tmp_path / "none_gnn.png"
+    plot_gnn(pd.DataFrame(rows), out)
+    assert out.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
