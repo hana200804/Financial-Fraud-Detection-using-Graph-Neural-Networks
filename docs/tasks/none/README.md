@@ -29,6 +29,7 @@ Ngày 01/01/2027, Claude chạy thử trên HI-Small, seed 42, trước khi vi�
 | N4 | Trí nhớ dài và chủ tài khoản giúp tìm thêm bao nhiêu? |
 | N5 | Với thông tin mới, dành một phần lượt mở cho mô hình phụ có đáng không? |
 | N6 | Kết luận có đứng vững trên một bộ chưa ai mở không? |
+| N7 | Mạng đồ thị (GNN) có tìm thêm được `NONE` so với XGBoost không? (thêm sau N6) |
 
 ## Giao thức
 
@@ -118,6 +119,47 @@ Ba điều cần đọc kèm:
 
 Lượt chạy mất khoảng 4,6 giờ trên Colab T4 High-RAM, đỉnh RAM 28,7 GB, không gặp lỗi kỹ thuật, cấu hình đúng bản khóa ở commit `9c14087`. HI-Medium từ nay đã dùng hết.
 
+## N7: thử mạng đồ thị cho nhóm `NONE`
+
+Thêm ngày 02/01/2027, sau khi N1–N6 đã xong. N2 kết luận rằng mô hình bỏ sót `NONE` chủ yếu vì thiếu thông tin, nhưng mới thử XGBoost. Một loại mô hình khác có thể nhìn ra điều XGBoost không thấy. Phần này và `configs/none_gnn.yaml` được commit **trước** lượt chạy GNN đầu tiên trên `NONE`.
+
+**Mô hình.** Dùng lại GNN của R4 (`src/finguard/replay/event_gnn.py`). Với mỗi giao dịch, nó đọc 8 giao dịch gần nhất trong bốn danh sách (người gửi trả và nhận, người nhận trả và nhận), rồi đọc tiếp các giao dịch trước của những giao dịch đó. Mọi giao dịch được đọc đều ở phút nhỏ hơn hẳn. Giao dịch thuộc vụ vẫn nằm trong đồ thị vì ngân hàng nhìn thấy chúng, nhưng không được dùng làm ví dụ để học hay để dừng sớm, và nhãn không bao giờ là đầu vào.
+
+| Lượt | Cột của mỗi giao dịch | Đồ thị nhớ | Đối thủ cùng thông tin |
+|---|---|---|---|
+| `none_gnn` | `tx` | 72 giờ | `none` |
+| `none_gnn_both` | `tx`, `minute`, `lifetime`, `owner` | từ ngày 1 | `none_both` |
+| `none_blend` | trung bình thứ hạng trong ngày của `none_gnn_both` và `none_both` | | `none_both` |
+
+- Cột ngoài `tx` có giá trị rất lớn nên được đưa qua `asinh`, rồi trừ trung bình và chia độ lệch chuẩn của ngày 1–4 (`amount_fit`). XGBoost không cần bước này.
+- Cách chia ngày, năm seed, hàng đợi và cách đếm giữ như các lượt khác. Dừng sớm theo AP của `NONE` so với giao dịch hợp pháp ở ngày `d − 1`.
+- **Chọn cấu hình** cho từng lượt trên ngày 1–5, seed 42: `hidden` 32 hoặc 64, mỗi khoản `NONE` đi với 100 hoặc 500 khoản hợp pháp. `lr` giữ 0,001, mức tốt nhất ở R4 khi có nhiều khoản hợp pháp. XGBoost giữ tham số từ v1, không được chỉnh riêng cho `NONE`, nên GNN có chút lợi thế ở bước này.
+- `none` và `none_both` phải học lại vì file điểm cũ không được lưu. Số đếm phải khớp `reports/none_runs.csv`.
+
+**Điều kiện, chốt trước khi chạy.** K = 100, trung bình năm seed, quy tắc N4 (số `NONE` tăng ít nhất 5% **và** cận dưới KTC 95% lớn hơn 0). Các mức `K` khác được báo kèm.
+
+| | Câu hỏi | Đạt khi |
+|---|---|---|
+| G1 | Cùng thông tin 72 giờ, đồ thị có hơn không? | `none_gnn − none` đạt quy tắc N4 |
+| **G2** | Có đủ thông tin, đồ thị có thêm được gì không? (câu hỏi chính) | `none_gnn_both − none_both` đạt quy tắc N4 |
+| G3 | Ghép hai mô hình có hơn XGBoost không? | `none_blend − none_both` đạt quy tắc N4 |
+| G4 | Nhóm trả nhiều có còn là xổ số với GNN không? | AUC của `none_gnn_both` trong `big_payer`, tính từng ngày rồi lấy trung bình, nằm trong 0,45–0,55 |
+
+**Cách đọc, cũng chốt trước:**
+
+- G2 và G3 đều trượt: đổi sang loại mô hình này không gỡ được điểm mù, và kết luận của N2 chắc hơn. Khoảng tin cậy chứa 0 chỉ có nghĩa là chưa thấy khác, không có nghĩa là bằng nhau.
+- G2 hoặc G3 đạt: mô hình cũng là một phần nguyên nhân. Phải sửa lại kết luận trong `docs/none.md` và README.
+- G1 đạt còn G2 trượt: đồ thị thay được phần trí nhớ làm bằng tay, nhưng không thêm gì khi đã có phần đó.
+- Kết quả nào cũng chỉ là **thăm dò trên HI-Small**. HI-Medium và LI-Small đã dùng hết, và phần này không mở thêm bộ nào.
+- Gặp lỗi kỹ thuật thì chỉ sửa lỗi, không đổi cấu hình, và ghi lại.
+
+**File.** `scripts/none_gnn.py --run <lượt>` ghi `data/predictions/research/<lượt>.parquet` (`tx_id`, `time_step`, `seed_<seed>`, như mọi lượt khác) và `reports/<lượt>_pilot.csv`. `scripts/none_gnn_evaluate.py` đọc bốn file điểm `none`, `none_both`, `none_gnn`, `none_gnn_both`, tự tính `none_blend`, rồi ghi:
+
+| File | Nội dung |
+|---|---|
+| `reports/none_gnn_runs.csv` | như `none_runs.csv`, cho năm lượt, thêm `auc_one_off`, `auc_big_payer`, `auc_other` ở các dòng `period = all` |
+| `reports/none_gnn_comparisons.csv` | như `none_comparisons.csv`, cho ba cặp |
+
 ## Hợp đồng dữ liệu
 
 `scripts/none_prepare.py` chạy sau `replay_prepare.py` và ghi ba file vào `replay.processed_dir`. Cả ba có `tx_id`, `time_step` ở đầu, cùng dòng và cùng thứ tự với `transactions.parquet`.
@@ -165,11 +207,15 @@ Lượt chạy mất khoảng 4,6 giờ trên Colab T4 High-RAM, đỉnh RAM 28,
 | 6 | Soát lại đặc trưng, test và kết luận | `none-review` | Gemini | [gemini-review-2.md](gemini-review-2.md) |
 | 6 | Soát phần thống kê và sửa các điểm tìm được | `none-fixes` | Claude | (file này) |
 
+| 7 | Giao thức N7, chạy trên Colab, báo cáo | `none-gnn-plan`, `none-gnn` | Claude | (file này) |
+| 7 | GNN học riêng `NONE` | `none-gnn-train` | Codex | [codex-gnn.md](codex-gnn.md) |
+| 7 | Chấm, so sánh và hình cho N7 | `none-gnn-evaluate` | Gemini | [gemini-gnn.md](gemini-gnn.md) |
+
 Ba phần của đợt 2 chạy song song vì chỉ nói chuyện với nhau qua hợp đồng dữ liệu ở trên.
 
 ## Quy ước chung
 
-- Không sửa `configs/none.yaml` và `configs/research.yaml`. Muốn đổi thì hỏi Claude, trước khi chạy.
+- Không sửa `configs/none.yaml`, `configs/none_gnn.yaml` và `configs/research.yaml`. Muốn đổi thì hỏi Claude, trước khi chạy.
 - Không chạy dữ liệu thật hay huấn luyện trên máy người dùng. Claude chạy trên Colab hoặc GitHub Actions.
 - Windows chặn `xgboost.dll` trên máy này. Không tìm cách vượt qua.
 - Không tải HI-Medium, không tải LI-Small.
