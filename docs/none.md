@@ -5,9 +5,10 @@
 - **Khoảng một phần ba không tách được.** Chúng nằm trong 15 tài khoản chi trả rất nhiều khoản. Khoản bẩn nào cũng có một khoản sạch giống hệt, và mô hình học riêng cho nhóm này chỉ xếp gần như ngẫu nhiên.
 - **Hơn một nửa thiếu thông tin.** Đây là các khoản chuyển một lần qua ACH, hệ thống thanh toán bù trừ giữa các ngân hàng ở Mỹ. Mô hình cũ chỉ nhớ 72 giờ gần nhất. Khi một mô hình phụ, học riêng để tìm `NONE`, được nhớ lâu hơn, số khoản loại này tìm được tăng hơn gấp đôi, nhưng vẫn rất ít.
 - **Phần còn lại quá hiếm.** Mô hình thấy được dấu hiệu, nhưng khoảng 15.000 giao dịch mới có một khoản cần tìm.
-- **Học thêm nhãn không gỡ được điểm mù.** Mô hình được học cả nhãn của chính những ngày nó chấm cũng chỉ nhỉnh hơn một chút. Nghiên cứu mới thử XGBoost cho nhóm này. Loại mô hình khác, như mạng đồ thị, thì chưa thử.
+- **Học thêm nhãn không gỡ được điểm mù.** Mô hình được học cả nhãn của chính những ngày nó chấm cũng chỉ nhỉnh hơn một chút.
+- **Đổi sang mạng đồ thị cũng không gỡ được.** Trên HI-Small, với cùng thông tin và 100 lượt xem mỗi ngày, mạng đồ thị (GNN) tìm được trung bình 35,0 khoản, còn XGBoost 35,2. Ghép hai mô hình cũng không hơn. Phép thử này mới là thăm dò, chưa kiểm tra lại trên bộ khác.
 
-[Phân loại trên HI-Small](../reports/none_kinds.csv) · [Phân loại trên HI-Medium](../reports/none_final_kinds.csv) · [So sánh lịch sử dài](../reports/none_final_comparisons.csv) · [Mô hình trần trên HI-Small](../reports/none_ceiling.csv) · [Mô hình trần trên HI-Medium](../reports/none_final_ceiling.csv)
+[Phân loại trên HI-Small](../reports/none_kinds.csv) · [Phân loại trên HI-Medium](../reports/none_final_kinds.csv) · [So sánh lịch sử dài](../reports/none_final_comparisons.csv) · [Mô hình trần trên HI-Small](../reports/none_ceiling.csv) · [Mô hình trần trên HI-Medium](../reports/none_final_ceiling.csv) · [So sánh với GNN](../reports/none_gnn_comparisons.csv)
 
 ## Nhóm `NONE` là gì?
 
@@ -129,6 +130,32 @@ M7 cần đọc cùng kết quả trước đó trên LI-Small, bộ chỉ có 8
 
 Trong cùng kỳ chấm, HI-Medium có khoảng gấp 4 lần số giao dịch mỗi ngày. Mở 500 lượt ở đó tương đương khoảng 125 lượt trên HI-Small nếu tính theo tỷ lệ giao dịch được mở. Để đối chiếu, mô hình phụ `none_both` tìm được 4,2% số khoản `NONE` ở K = 500 trên HI-Medium và 3,7% ở K = 100 trên HI-Small. [Quy mô HI-Small](../reports/none_kinds.csv) · [Quy mô HI-Medium](../reports/none_final_kinds.csv) · [Các lượt chạy trên HI-Small](../reports/none_runs.csv) · [Các lượt chạy trên HI-Medium](../reports/none_final_runs.csv)
 
+## Thử mạng đồ thị (N7)
+
+Các phần trên chỉ dùng XGBoost. Phần này hỏi liệu một loại mô hình khác có tìm thêm được khoản `NONE` không. XGBoost nhận những con số về lịch sử đã tính sẵn. Mạng đồ thị (GNN) đọc thẳng các giao dịch trước đó của người gửi và người nhận, rồi đọc tiếp các giao dịch trước của những giao dịch ấy. Cách chạy, điều kiện đạt và cách đọc kết quả được chốt trước khi GNN học lần đầu trên nhóm này. [Giao thức N7](tasks/none/README.md#n7-thử-mạng-đồ-thị-cho-nhóm-none) · [Cấu hình đã khóa](../configs/none_gnn.yaml)
+
+Mỗi cặp so hai mô hình có cùng thông tin trên HI-Small, trung bình năm seed, trong 960 khoản `NONE`. Điều kiện đạt là quy tắc N4: tăng ít nhất 5% và cận dưới khoảng tin cậy 95% lớn hơn 0.
+
+| Phép so ở K = 100 | Có GNN | XGBoost | Hiệu và khoảng tin cậy 95% | Đạt |
+| --- | ---: | ---: | --- | --- |
+| G1 · Chỉ nhớ 72 giờ | 12,8 | 13,4 | −0,6 [−6,4 đến +5,6] | Không |
+| G2 · Có thêm lịch sử dài và chủ tài khoản (câu hỏi chính) | 35,0 | 35,2 | −0,2 [−10,0 đến +9,4] | Không |
+| G3 · Ghép thứ hạng của GNN và XGBoost ở G2 | 34,4 | 35,2 | −0,8 [−6,8 đến +5,8] | Không |
+
+[So sánh và khoảng tin cậy](../reports/none_gnn_comparisons.csv) · [Kết quả từng lần chạy](../reports/none_gnn_runs.csv)
+
+![Biểu đồ đường về tỷ lệ NONE tìm được của XGBoost, GNN và cách ghép hai mô hình trên HI-Small](figures/none_gnn.png)
+
+So hai đường bên dưới với nhau, rồi so ba đường bên trên với nhau: trong mỗi nhóm, các đường gần như chồng lên nhau. Khoảng cách lớn nằm giữa hai nhóm, tức giữa ít và nhiều thông tin. [Kết quả từng lần chạy](../reports/none_gnn_runs.csv)
+
+**Đổi sang loại mô hình này không gỡ được điểm mù.** Không phép so nào đạt, ở cả năm mức `K`. Kết quả này củng cố kết luận của N2: cái thiếu nhiều khả năng là thông tin. Khi được thêm lịch sử dài và chủ tài khoản, GNN tăng từ 12,8 lên 35,0 khoản, gần giống mức tăng của XGBoost. Nhận xét về mức tăng này được thêm sau khi xem kết quả. [So sánh và khoảng tin cậy](../reports/none_gnn_comparisons.csv)
+
+**Tài khoản trả nhiều vẫn như xổ số.** AUC của GNN trong nhóm này là 0,501, nằm trong khoảng 0,45–0,55 đã chốt trước (G4). Cả năm lượt đều không mở trúng khoản nào thuộc nhóm này, kể cả với 500 lượt mỗi ngày. [Kết quả từng lần chạy](../reports/none_gnn_runs.csv)
+
+**Chưa thấy khác không có nghĩa là bằng nhau.** Khoảng tin cậy của G2 vẫn chứa khả năng GNN hơn 9,4 khoản, tức khoảng 27%. Dù vậy, số tìm được khi đó vẫn dưới 5% của 960 khoản. Ngược lại, ở K = 20, GNN tìm được ít hơn XGBoost: 4,6 so với 8,6 khoản, hiệu −4,0 [−7,4 đến −0,8]. AP của GNN cũng thấp hơn một chút, 0,045 so với 0,050. [So sánh và khoảng tin cậy](../reports/none_gnn_comparisons.csv) · [Kết quả từng lần chạy](../reports/none_gnn_runs.csv)
+
+GNN được chọn trong bốn cấu hình nhỏ trên ngày 1–5, còn XGBoost giữ tham số cũ, nên bước chỉnh này nghiêng về GNN. Mạng chỉ đọc 8 giao dịch gần nhất trong mỗi danh sách của một tài khoản. Mạng lớn hơn hoặc kiểu GNN khác thì chưa thử. [Chọn cấu hình 72 giờ](../reports/none_gnn_pilot.csv) · [Chọn cấu hình có thêm thông tin](../reports/none_gnn_both_pilot.csv)
+
 ## Hạn chế
 
 - HI-Small và HI-Medium do cùng một bộ sinh dữ liệu mô phỏng với cùng chế độ tỷ lệ rửa tiền cao. N6 lặp lại các phép kiểm tra đã khóa trên một bộ mô phỏng khác. Kiểm tra trên dữ liệu ngân hàng thật vẫn còn bỏ ngỏ.
@@ -138,7 +165,8 @@ Trong cùng kỳ chấm, HI-Medium có khoảng gấp 4 lần số giao dịch m
 - Ngưỡng 1.000 khoản là lựa chọn của nhóm nghiên cứu. Đổi ngưỡng có thể đổi thành phần của nhóm trả nhiều.
 - Trong 15 tài khoản trả nhiều, hai tài khoản lớn nhất chiếm khoảng 60% số giao dịch ở cả hai bộ. AUC của nhóm này vì vậy chủ yếu nói về hai tài khoản đó.
 - Bản sao hợp lệ chỉ cần trùng người gửi, người nhận, số tiền và hình thức. Thời điểm chuyển có thể khác nhau.
-- Giới hạn phân biệt quan sát được chỉ áp dụng cho các cột và mô hình đã thử. Dữ liệu về nguồn tiền hoặc thông tin điều tra khác có thể đổi kết quả.
+- Phép thử GNN chỉ chạy trên HI-Small, bộ đã dùng để phát triển, và chưa được kiểm tra lại trên bộ khác.
+- Giới hạn phân biệt quan sát được chỉ áp dụng cho các cột và mô hình đã thử, gồm XGBoost và một kiểu GNN. Dữ liệu về nguồn tiền hoặc thông tin điều tra khác có thể đổi kết quả.
 
 [Bài gốc của IBM](https://arxiv.org/html/2306.16424v3) · [Giao thức](tasks/none/README.md#giao-thức) · [Phạm vi của khoảng tin cậy](research.md#5-hạn-chế) · [Kết quả học riêng](../reports/none_within.csv)
 

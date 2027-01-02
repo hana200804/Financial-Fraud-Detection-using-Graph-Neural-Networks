@@ -37,8 +37,8 @@ RUNS = tuple(RUN_STYLES)
 GNN_LABELS = {
     "none": "XGBoost, 72 giờ",
     "none_gnn": "GNN, 72 giờ",
-    "none_both": "XGBoost, đủ thông tin",
-    "none_gnn_both": "GNN, đủ thông tin",
+    "none_both": "XGBoost, thêm thông tin",
+    "none_gnn_both": "GNN, thêm thông tin",
     "none_blend": "Ghép hai mô hình",
 }
 GNN_STYLES = {

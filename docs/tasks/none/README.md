@@ -160,6 +160,22 @@ Thêm ngày 02/01/2027, sau khi N1–N6 đã xong. N2 kết luận rằng mô h�
 | `reports/none_gnn_runs.csv` | như `none_runs.csv`, cho năm lượt, thêm `auc_one_off`, `auc_big_payer`, `auc_other` ở các dòng `period = all` |
 | `reports/none_gnn_comparisons.csv` | như `none_comparisons.csv`, cho ba cặp |
 
+**Kết quả N7** (thêm ngày 02/01/2027, sau lượt chạy; các điều kiện phía trên giữ nguyên). HI-Small, ngày 6–10, 960 khoản `NONE`, K = 100, trung bình năm seed.
+
+| | Số trên HI-Small | Đạt |
+|---|---|---|
+| G1 | 12,8 so với 13,4, hiệu −0,6 [−6,4 đến +5,6] | không |
+| **G2** | 35,0 so với 35,2, hiệu −0,2 [−10,0 đến +9,4] | không |
+| G3 | 34,4 so với 35,2, hiệu −0,8 [−6,8 đến +5,8] | không |
+| G4 | AUC 0,501 trong nhóm trả nhiều | có |
+
+- **Đọc theo quy tắc đã chốt:** G2 và G3 đều trượt, nên đổi sang loại mô hình này không gỡ được điểm mù, và kết luận của N2 chắc hơn. Khoảng tin cậy của G2 còn rộng, từ −28% đến +27% so với XGBoost, nên đây là "chưa thấy khác", không phải "bằng nhau".
+- **Các mức `K` khác:** không phép so nào đạt. Ở K = 20, `none_gnn_both` còn kém `none_both`: 4,6 so với 8,6, hiệu −4,0 [−7,4 đến −0,8].
+- **Cấu hình được chọn:** `none_gnn` dùng `hidden` 32 và 500 khoản hợp pháp cho mỗi khoản `NONE`, `none_gnn_both` dùng 64 và 100.
+- **Kiểm tra:** `none` và `none_both` học lại cho đúng mọi số trong `reports/none_runs.csv`. Số tìm được và hiệu được đếm lại bằng một đoạn code riêng, không dùng code chấm của dự án, và khớp hoàn toàn. Khoảng tin cậy tính lại với cách lấy mẫu khác cho cùng kết luận.
+
+Hai lượt GNN chạy song song khoảng 2 giờ trên Colab T4 High-RAM, không gặp lỗi kỹ thuật, cấu hình đúng bản khóa ở commit `731c2bc`.
+
 ## Hợp đồng dữ liệu
 
 `scripts/none_prepare.py` chạy sau `replay_prepare.py` và ghi ba file vào `replay.processed_dir`. Cả ba có `tx_id`, `time_step` ở đầu, cùng dòng và cùng thứ tự với `transactions.parquet`.
@@ -206,8 +222,7 @@ Thêm ngày 02/01/2027, sau khi N1–N6 đã xong. N2 kết luận rằng mô h�
 | 6 | Soát lại code của Gemini và Claude | `none-review` | Codex | [codex-review-2.md](codex-review-2.md) |
 | 6 | Soát lại đặc trưng, test và kết luận | `none-review` | Gemini | [gemini-review-2.md](gemini-review-2.md) |
 | 6 | Soát phần thống kê và sửa các điểm tìm được | `none-fixes` | Claude | (file này) |
-
-| 7 | Giao thức N7, chạy trên Colab, báo cáo | `none-gnn-plan`, `none-gnn` | Claude | (file này) |
+| 7 | Giao thức N7, chạy trên Colab, báo cáo | `none-gnn-plan`, `none-gnn`, `none-gnn-report` | Claude | (file này) |
 | 7 | GNN học riêng `NONE` | `none-gnn-train` | Codex | [codex-gnn.md](codex-gnn.md) |
 | 7 | Chấm, so sánh và hình cho N7 | `none-gnn-evaluate` | Gemini | [gemini-gnn.md](gemini-gnn.md) |
 
